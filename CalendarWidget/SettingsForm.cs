@@ -34,6 +34,10 @@ public class SettingsForm : Form
     private readonly CheckBox cbCorner;
     private readonly ComboBox cmbCorner;
     private readonly CheckBox cbStartup;
+    private readonly CheckBox cbTitleBar;
+    private readonly CheckBox cbMove;
+    private readonly CheckBox cbShowDesktop;
+    private readonly CheckBox cbTrayDate;
     private readonly Label lblTip;
     private readonly LinkLabel lnkAbout;
     private readonly Button btnDonate;
@@ -123,6 +127,25 @@ public class SettingsForm : Form
             main.SetCornerPanelEnabled(cbCorner.Checked);
         };
 
+        // ---- window and tray (also in the tray menu) ----
+        cbTitleBar = Check("Show title bar in widget mode", settings.ShowTitleBar);
+        cbTitleBar.CheckedChanged += (_, _) => main.SetShowTitleBar(cbTitleBar.Checked);
+        cbMove = Check("Allow moving and resizing", settings.AllowMoveResize);
+        cbMove.CheckedChanged += (_, _) => main.SetAllowMoveResize(cbMove.Checked);
+        cbShowDesktop = Check("Stay visible on Show Desktop (Win+D)", settings.StayOnShowDesktop);
+        cbShowDesktop.CheckedChanged += (_, _) => main.SetStayOnShowDesktop(cbShowDesktop.Checked);
+        cbTrayDate = Check("Show today's date in the tray icon", settings.TrayIconShowsDate);
+        cbTrayDate.CheckedChanged += (_, _) => main.SetTrayIconShowsDate(cbTrayDate.Checked);
+        // the tray menu changes the same options: keep these boxes in step
+        main.OptionsChanged += (_, _) =>
+        {
+            cbBehind.Checked = settings.BehindDesktopIcons;
+            cbTitleBar.Checked = settings.ShowTitleBar;
+            cbMove.Checked = settings.AllowMoveResize;
+            cbShowDesktop.Checked = settings.StayOnShowDesktop;
+            cbTrayDate.Checked = settings.TrayIconShowsDate;
+        };
+
         // ---- startup ----
         cbStartup = Check("Start with Windows", IsStartupEnabled());
         cbStartup.CheckedChanged += (_, _) => SetStartup(cbStartup.Checked);
@@ -158,7 +181,7 @@ public class SettingsForm : Form
         btnAccount.Click += OnAccountClick;
 
         Controls.AddRange([lblAlpha, valAlpha, sldAlpha, cbBehind, lblShadow, sldShadow, valShadowLeft, valShadowRight,
-            lblCorner, cbCorner, cmbCorner, cbStartup, lblTip, lnkAbout, btnDonate, btnExit, btnAccount]);
+            lblCorner, cbCorner, cmbCorner, cbTitleBar, cbMove, cbShowDesktop, cbTrayDate, cbStartup, lblTip, lnkAbout, btnDonate, btnExit, btnAccount]);
 
         LayoutForDpi(DeviceDpi);  // provisional (system DPI); redone once the window's monitor is known
     }
@@ -217,6 +240,10 @@ public class SettingsForm : Form
         cmbCorner.SetBounds(x, y, w, cmbCorner.PreferredHeight);
         y += cmbCorner.PreferredHeight + S(16);
 
+        y = Row(cbTitleBar, x, y, w, 8);
+        y = Row(cbMove, x, y, w, 8);
+        y = Row(cbShowDesktop, x, y, w, 8);
+        y = Row(cbTrayDate, x, y, w, 8);
         y = Row(cbStartup, x, y, w, 12);
         y = Row(lblTip, x, y, w, 10);  // wraps to as many lines as the text needs
         y = Row(lnkAbout, x, y, w, 12);

@@ -95,6 +95,48 @@ internal static class NativeMethods
     public static void SendToBottom(IntPtr hwnd) =>
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE_NOMOVE_NOACTIVATE);
 
+    // ---- Show Desktop (Win+D) and the tray date icon ----
+
+    public const int WM_SYSCOMMAND = 0x0112;
+    public const int SC_MASK = 0xFFF0, SC_SIZE = 0xF000, SC_MOVE = 0xF010, SC_MAXIMIZE = 0xF030;
+    public const uint GW_HWNDPREV = 3;
+    public const int SW_SHOWNOACTIVATE = 4;
+    public static readonly IntPtr HWND_TOP = IntPtr.Zero;
+    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    public const uint WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+    public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmod, WinEventProc proc, uint pid, uint tid, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnhookWinEvent(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+
+    [DllImport("user32.dll")]
+    public static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+
+    public static string ClassName(IntPtr hwnd)
+    {
+        var sb = new System.Text.StringBuilder(64);
+        return GetClassName(hwnd, sb, sb.Capacity) > 0 ? sb.ToString() : "";
+    }
+
+    /// <summary>The shell's desktop windows: what takes the foreground on a desktop click or Win+D.</summary>
+    public static bool IsDesktopWindow(IntPtr hwnd) => ClassName(hwnd) is "Progman" or "WorkerW";
+
     // ---- live-wallpaper mode: reparent the widget behind the desktop icons ----
 
     [DllImport("user32.dll")]

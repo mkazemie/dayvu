@@ -43,6 +43,17 @@ public class MainForm : Form
     private readonly HashSet<IntPtr> clickThroughApplied = [];  // windows WE made transparent
     private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 60_000 };  // first check a minute after start
     private UpdateChecker.Release? availableUpdate;
+    private readonly System.Windows.Forms.Timer displaySettle = new() { Interval = 1500 };  // snap-back after monitors settle
+    private readonly System.Windows.Forms.Timer dateTimer = new() { Interval = 60_000 };    // tray date icon rollover
+    private Icon? dateIcon;
+    private int dateIconDay;
+    private IntPtr foregroundHook;
+    private NativeMethods.WinEventProc? foregroundProc;  // kept alive: the hook calls it from native code
+    private bool allowRaise;          // lets RaiseAboveDesktop past the bottom-pinning in WndProc
+    private bool raisedAboveDesktop;  // widget lifted over the desktop window (Show Desktop / desktop click)
+
+    /// <summary>Raised when an option changes outside Settings (tray menu), so Settings can follow.</summary>
+    public event EventHandler? OptionsChanged;
 
     /// <summary>A newer release found by the daily update check, or null.</summary>
     public UpdateChecker.Release? AvailableUpdate => availableUpdate;
@@ -81,6 +92,9 @@ public class MainForm : Form
 
         updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
         updateTimer.Start();
+
+        displaySettle.Tick += (_, _) => { displaySettle.Stop(); EnsureOnScreen(); };
+        dateTimer.Tick += (_, _) => UpdateTrayIcon();
     }
 
     // once a minute after start, then daily; a newer version is announced once in the tray
@@ -115,8 +129,12 @@ public class MainForm : Form
         }
     }
 
-    public void ToggleMaximize() =>
+    public void ToggleMaximize()
+    {
+        if (!settings.AllowMoveResize)
+            return;
         WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+    }
 
     protected override void OnLocationChanged(EventArgs e)
     {
@@ -134,7 +152,11 @@ public class MainForm : Form
     {
         if (settings.WinW > 0)
             return new Rectangle(settings.WinX, settings.WinY, settings.WinW, settings.WinH);
+        return DefaultBounds();
+    }
 
+    private Rectangle DefaultBounds()
+    {
         // default: right side of the primary work area (no handle yet: DeviceDpi is the primary's)
         var wa = Screen.PrimaryScreen!.WorkingArea;
         int gap = LogicalToDeviceUnits(20);
@@ -157,7 +179,7 @@ public class MainForm : Form
     /// </summary>
     private Padding ModePadding()
     {
-        int bar = titleBar.BarHeight;
+        int bar = TitleBarShown ? titleBar.BarHeight : 0;
         if (isClickThrough)
             return new Padding(0, bar, 0, 0);
         int frame = LogicalToDeviceUnits(6);
@@ -167,7 +189,7 @@ public class MainForm : Form
     private void ApplyPadding()
     {
         Padding = ModePadding();
-        stripBackdrop?.SetBounds(0, 0, ClientSize.Width, titleBar.BarHeight);  // fills the reserved strip exactly
+        stripBackdrop?.SetBounds(0, 0, ClientSize.Width, Padding.Top);  // fills the reserved strip exactly
     }
 
     /// <summary>
@@ -222,6 +244,13 @@ public class MainForm : Form
         titleBar.Location = PointToScreen(Point.Empty);
         titleBar.Show(this);  // owned: always floats directly above the main window
         titleBar.Reposition();
+
+        EnsureOnScreen();  // e.g. saved on a monitor that's gone now
+        titleBar.AllowMove = settings.AllowMoveResize;
+        foregroundProc = OnForegroundChanged;
+        foregroundHook = NativeMethods.SetWinEventHook(NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, foregroundProc, 0, 0, NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
+        UpdateTrayIcon();
 
         // first run: stay interactive so the user can sign in to Google;
         // afterwards the widget always starts in click-through mode
@@ -292,6 +321,7 @@ public class MainForm : Form
         }
         hoverPanel.UpdateState(enable);
         titleBar.UpdateState(enable, Opacity);
+        UpdateTitleBarVisibility();
         titleBar.Reposition();
         ApplyEdgeShadows();  // widget mode only: they'd hide content while interacting
         settings.Save();
@@ -301,7 +331,7 @@ public class MainForm : Form
     // (taskbar click, alt-tab, shell repositioning) is rewritten to HWND_BOTTOM
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == NativeMethods.WM_WINDOWPOSCHANGING && isClickThrough && m.LParam != IntPtr.Zero)
+        if (m.Msg == NativeMethods.WM_WINDOWPOSCHANGING && isClickThrough && !allowRaise && m.LParam != IntPtr.Zero)
         {
             var wp = Marshal.PtrToStructure<NativeMethods.WINDOWPOS>(m.LParam);
             wp.hwndInsertAfter = NativeMethods.HWND_BOTTOM;
@@ -330,7 +360,12 @@ public class MainForm : Form
         }
 
         // borderless resize: the padding frame around the webview doubles as resize grips
-        if (m.Msg == NativeMethods.WM_NCHITTEST && !isClickThrough && !NativeMethods.IsZoomed(Handle))
+        // "Allow moving and resizing" off: no window-menu move/size/maximize either
+        if (m.Msg == NativeMethods.WM_SYSCOMMAND && !settings.AllowMoveResize
+            && ((int)m.WParam & NativeMethods.SC_MASK) is NativeMethods.SC_MOVE or NativeMethods.SC_SIZE or NativeMethods.SC_MAXIMIZE)
+            return;
+
+        if (m.Msg == NativeMethods.WM_NCHITTEST && !isClickThrough && settings.AllowMoveResize && !NativeMethods.IsZoomed(Handle))
         {
             base.WndProc(ref m);
             if ((int)m.Result == NativeMethods.HTCLIENT)
@@ -360,6 +395,14 @@ public class MainForm : Form
         // shell's WorkerW; re-attach promptly rather than waiting for the 1s watchdog
         if (m.Msg == NativeMethods.WM_DISPLAYCHANGE && settings.BehindDesktopIcons && isClickThrough)
             BeginInvoke(EnsureDesktopAttachment);
+
+        // monitors added/removed/rearranged: once things settle, bring the widget back if it
+        // ended up off every screen. Only here and at startup, never on a timer.
+        if (m.Msg == NativeMethods.WM_DISPLAYCHANGE)
+        {
+            displaySettle.Stop();
+            displaySettle.Start();
+        }
 
         base.WndProc(ref m);
     }
@@ -679,6 +722,9 @@ public class MainForm : Form
 
     public void SetBehindDesktopIcons(bool behind)
     {
+        if (settings.BehindDesktopIcons == behind)
+            return;
+        raisedAboveDesktop = false;
         settings.BehindDesktopIcons = behind;
         if (isClickThrough)
         {
@@ -692,7 +738,7 @@ public class MainForm : Form
                 NativeMethods.SendToBottom(Handle);
             }
         }
-        settings.Save();
+        OptionChanged();
     }
 
     public void SetCornerPanelEnabled(bool enabled)
@@ -851,11 +897,26 @@ public class MainForm : Form
 
     private void SetupTray()
     {
+        // every option here also lives in Settings; this menu is the quick way to reach them
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Toggle interaction", null, (_, _) => ToggleClickThrough());
+        var widget = new ToolStripMenuItem("Widget mode (click-through)", null, (_, _) => ToggleClickThrough());
+        var behind = new ToolStripMenuItem("Sit behind desktop icons", null, (_, _) => SetBehindDesktopIcons(!settings.BehindDesktopIcons));
+        var bar = new ToolStripMenuItem("Show title bar in widget mode", null, (_, _) => SetShowTitleBar(!settings.ShowTitleBar));
+        var move = new ToolStripMenuItem("Allow moving and resizing", null, (_, _) => SetAllowMoveResize(!settings.AllowMoveResize));
+        var desk = new ToolStripMenuItem("Stay visible on Show Desktop", null, (_, _) => SetStayOnShowDesktop(!settings.StayOnShowDesktop));
+        var date = new ToolStripMenuItem("Show today's date in tray icon", null, (_, _) => SetTrayIconShowsDate(!settings.TrayIconShowsDate));
+        menu.Items.AddRange([widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
-        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Application.Exit());
+        menu.Opening += (_, _) =>
+        {
+            widget.Checked = isClickThrough;
+            behind.Checked = settings.BehindDesktopIcons;
+            bar.Checked = settings.ShowTitleBar;
+            move.Checked = settings.AllowMoveResize;
+            desk.Checked = settings.StayOnShowDesktop;
+            date.Checked = settings.TrayIconShowsDate;
+        };
 
         tray.Icon = Icon ?? SystemIcons.Application;
         tray.Text = "Dayvu";
@@ -863,6 +924,175 @@ public class MainForm : Form
         tray.Visible = true;
         tray.DoubleClick += (_, _) => ShowSettings();
         tray.BalloonTipClicked += (_, _) => { if (availableUpdate is not null) ShowSettings(); };
+    }
+
+    // ---------------- options shared by Settings and the tray menu ----------------
+
+    private bool TitleBarShown => !isClickThrough || settings.ShowTitleBar;
+
+    private void UpdateTitleBarVisibility()
+    {
+        if (!titleBar.IsHandleCreated)
+            return;  // OnLoad shows it; SetClickThrough calls again right after
+        if (TitleBarShown)
+        {
+            if (!titleBar.Visible)
+                titleBar.Visible = true;  // ShowWithoutActivation: never takes focus
+        }
+        else if (titleBar.Visible)
+        {
+            titleBar.Visible = false;
+        }
+        ApplyPadding();
+    }
+
+    private void OptionChanged()
+    {
+        settings.Save();
+        OptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetShowTitleBar(bool show)
+    {
+        if (settings.ShowTitleBar == show)
+            return;
+        settings.ShowTitleBar = show;
+        UpdateTitleBarVisibility();
+        titleBar.Reposition();
+        OptionChanged();
+    }
+
+    public void SetAllowMoveResize(bool allow)
+    {
+        if (settings.AllowMoveResize == allow)
+            return;
+        settings.AllowMoveResize = allow;
+        titleBar.AllowMove = allow;
+        OptionChanged();
+    }
+
+    public void SetStayOnShowDesktop(bool stay)
+    {
+        if (settings.StayOnShowDesktop == stay)
+            return;
+        settings.StayOnShowDesktop = stay;
+        if (!stay && raisedAboveDesktop)
+            LowerToBottom();
+        OptionChanged();
+    }
+
+    public void SetTrayIconShowsDate(bool showDate)
+    {
+        if (settings.TrayIconShowsDate == showDate)
+            return;
+        settings.TrayIconShowsDate = showDate;
+        UpdateTrayIcon();
+        OptionChanged();
+    }
+
+    /// <summary>App icon, or today's date when that option is on (checked every minute for midnight).</summary>
+    private void UpdateTrayIcon()
+    {
+        if (!settings.TrayIconShowsDate)
+        {
+            dateTimer.Stop();
+            tray.Icon = Icon ?? SystemIcons.Application;
+            TrayDateIcon.Free(dateIcon);
+            dateIcon = null;
+            dateIconDay = 0;
+            return;
+        }
+        dateTimer.Start();
+        int today = DateTime.Now.Day;
+        if (dateIcon is not null && dateIconDay == today)
+            return;
+        var old = dateIcon;
+        dateIcon = TrayDateIcon.Create(today);
+        dateIconDay = today;
+        tray.Icon = dateIcon;
+        TrayDateIcon.Free(old);
+    }
+
+    // ---------------- window position safety ----------------
+
+    /// <summary>
+    /// If the window ended up where no monitor shows its top strip (a monitor was removed or
+    /// rearranged since it was saved), put it back at the default spot on the primary monitor.
+    /// Runs at startup and after display changes only.
+    /// </summary>
+    private void EnsureOnScreen()
+    {
+        if (WindowState != FormWindowState.Normal)
+            return;
+        var screenRect = attachedToDesktop ? boundsBeforeAttach : Bounds;
+        int strip = Math.Max(titleBar.BarHeight, LogicalToDeviceUnits(24));
+        var top = new Rectangle(screenRect.X, screenRect.Y, screenRect.Width, strip);
+        int minVisible = LogicalToDeviceUnits(80);
+        foreach (var screen in Screen.AllScreens)
+        {
+            var seen = Rectangle.Intersect(top, screen.WorkingArea);
+            if (seen.Width >= minVisible && seen.Height >= strip / 2)
+                return;
+        }
+
+        bool reattach = attachedToDesktop;
+        if (reattach)
+            DetachFromDesktop();
+        Bounds = DefaultBounds();
+        SaveBounds();
+        settings.Save();
+        if (reattach)
+            AttachToDesktop();
+    }
+
+    // ---------------- Show Desktop ----------------
+
+    // Win+D (and a desktop click) bring the shell's desktop window forward. Widget mode is
+    // pinned to the bottom, so it would vanish under it; when that's not wanted, lift the
+    // widget to just above the desktop window — still beneath every app window — and pin it
+    // back to the bottom as soon as an app takes the foreground again.
+    private void OnForegroundChanged(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (!isClickThrough || attachedToDesktop || hwnd == IntPtr.Zero)
+            return;  // behind-icons mode lives inside the desktop already
+        if (NativeMethods.IsDesktopWindow(hwnd))
+        {
+            if (settings.StayOnShowDesktop)
+                RaiseAboveDesktop(hwnd);
+        }
+        else if (raisedAboveDesktop)
+        {
+            LowerToBottom();
+        }
+    }
+
+    private void RaiseAboveDesktop(IntPtr desktop)
+    {
+        if (NativeMethods.IsIconic(Handle))
+            NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
+        var above = NativeMethods.GetWindow(desktop, NativeMethods.GW_HWNDPREV);
+        if (above == Handle)
+            return;  // already directly above it
+        allowRaise = true;
+        try
+        {
+            // inserting "after" the window above the desktop places us right on top of it
+            NativeMethods.SetWindowPos(Handle, above == IntPtr.Zero ? NativeMethods.HWND_TOP : above,
+                0, 0, 0, 0, NativeMethods.SWP_NOSIZE_NOMOVE_NOACTIVATE);
+        }
+        finally
+        {
+            allowRaise = false;
+        }
+        raisedAboveDesktop = true;
+        titleBar.Reposition();
+    }
+
+    private void LowerToBottom()
+    {
+        raisedAboveDesktop = false;
+        if (isClickThrough && !attachedToDesktop)
+            NativeMethods.SendToBottom(Handle);
     }
 
     public void ShowSettings()
@@ -889,8 +1119,11 @@ public class MainForm : Form
         if (isClickThrough && !attachedToDesktop)
             SaveBounds();
         settings.Save();
+        if (foregroundHook != IntPtr.Zero)
+            NativeMethods.UnhookWinEvent(foregroundHook);
         tray.Visible = false;
         tray.Dispose();
+        TrayDateIcon.Free(dateIcon);
         base.OnFormClosed(e);
     }
 }

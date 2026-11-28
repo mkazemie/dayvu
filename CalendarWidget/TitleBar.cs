@@ -44,6 +44,9 @@ public class TitleBar : Form
     public event EventHandler? BarHeightChanged;
 
     // the bar must never steal focus from the owner or anything else
+    /// <summary>"Allow moving and resizing": off = the bar no longer drags or maximizes the window.</summary>
+    public bool AllowMove { get; set; } = true;
+
     protected override bool ShowWithoutActivation => true;
 
     protected override CreateParams CreateParams
@@ -230,7 +233,7 @@ public class TitleBar : Form
     {
         // widget mode: the bar only hosts the toggle/settings buttons — the pinned
         // widget must not be movable or maximizable by accident
-        if (clickThrough || e.Button != MouseButtons.Left)
+        if (clickThrough || !AllowMove || e.Button != MouseButtons.Left)
             return;
         if (e.Clicks == 2)
         {

@@ -1,0 +1,28 @@
+# Dayvu
+# Copyright (C) 2026 Mahdi Kazemiesfahani
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Compile check: every push to main and every pull request must build. Nothing is uploaded;
+# releases are built and signed locally (installer/build.ps1).
+
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths: ['CalendarWidget/**', '.github/workflows/build.yml']
+  pull_request:
+    paths: ['CalendarWidget/**', '.github/workflows/build.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build CalendarWidget -c Release -warnaserror:false
