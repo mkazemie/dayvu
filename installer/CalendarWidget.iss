@@ -6,7 +6,7 @@
 ; during setup instead of being bundled into the exe.
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.5.0"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -42,9 +42,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; shortcuts from before the rename (1.3.x and earlier were "Google Calendar Desktop Widget")
 Type: filesandordirs; Name: "{autoprograms}\Google Calendar Desktop Widget"
 Type: files; Name: "{autodesktop}\Google Calendar Desktop Widget.lnk"
+; the duplicate WebView2 loader shipped by 1.4.0 and earlier (see [Files])
+Type: files; Name: "{app}\WebView2Loader.dll"
 
 [Files]
-Source: "..\CalendarWidget\bin\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+; the WebView2 package also drops an identical WebView2Loader.dll in the root; the app loads
+; the one CalendarWidget.deps.json lists (runtimes\win-x64\native), so the root copy is skipped
+Source: "..\CalendarWidget\bin\publish\*"; DestDir: "{app}"; Excludes: "\WebView2Loader.dll"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
