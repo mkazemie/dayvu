@@ -308,6 +308,20 @@ internal static class NativeMethods
         DwmSetWindowAttribute(hwnd, 33, ref pref, sizeof(int));  // DWMWA_WINDOW_CORNER_PREFERENCE
     }
 
+    /// <summary>
+    /// Light or dark native title bar, and on Windows 11 a caption painted in
+    /// <paramref name="caption"/> so the title bar blends into the window's own background.
+    /// </summary>
+    public static void ApplyTitleBarTheme(IntPtr hwnd, bool dark, Color caption)
+    {
+        int on = dark ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));  // DWMWA_USE_IMMERSIVE_DARK_MODE
+        int colorRef = caption.R | (caption.G << 8) | (caption.B << 16);
+        DwmSetWindowAttribute(hwnd, 35, ref colorRef, sizeof(int));  // DWMWA_CAPTION_COLOR (ignored before Win11)
+        // a live theme switch: make Windows repaint the frame with the new attributes
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);  // NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
+    }
+
     public static void ApplyDarkTitleBar(IntPtr hwnd)
     {
         int on = 1;

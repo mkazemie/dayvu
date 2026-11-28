@@ -22,8 +22,9 @@ public class EdgeShadowSlider : Control
     private const int Track = 6;
     public const int LogicalHeight = 2 * (ThumbR + 4);  // room for the focus ring at the track ends
 
-    private static readonly Color TrackColor = Color.FromArgb(60, 64, 67);
-    private static readonly Color Accent = Color.FromArgb(138, 180, 248);
+    // set by the Settings palette (light/dark); defaults are the dark palette
+    public Color TrackColor { get; set; } = Color.FromArgb(60, 64, 67);
+    public Color Accent { get; set; } = Color.FromArgb(138, 180, 248);
 
     private int left, right;
     private bool dragging;
