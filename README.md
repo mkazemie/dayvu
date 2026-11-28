@@ -2,12 +2,14 @@
 
 <img src="assets/logo.svg" width="88" alt="Calendar Widget logo"/>
 
-# Google Calendar Desktop Widget
+# Dayvu: desktop widget for Google Calendar
+
+> Formerly **Google Calendar Desktop Widget**. Same app, new name; updating keeps your settings and sign-in.
 
 **Your Google Calendar, living on your desktop.**
 Transparent. Click-through. Always up to date. Never in the way.
 
-🌐 **[Website](https://mkazemie.github.io/google-calendar-desktop-widget/)** · 📥 **[Download](https://github.com/mkazemie/google-calendar-desktop-widget/releases/download/v1.3.2/CalendarWidgetSetup-1.3.2.exe)**
+🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://github.com/mkazemie/dayvu/releases/download/v1.4.0/DayvuSetup-1.4.0.exe)**
 
 <img src="assets/hero.svg" width="100%" alt="A transparent Google Calendar widget on a Windows desktop: a file is opened and the desktop menu is right-clicked straight through it, and an event added on a phone appears on it seconds later"/>
 
@@ -15,7 +17,7 @@ Transparent. Click-through. Always up to date. Never in the way.
 
 ## Your schedule, always one glance away
 
-Stop alt-tabbing to check what's next. Google Calendar Desktop Widget pins the **real Google Calendar** straight onto your desktop wallpaper — softly transparent, pinned beneath all your windows, and completely invisible to your mouse. You click, drag, and work right *through* it, like it's part of the background. Or tuck it **behind your desktop icons** and it becomes a live wallpaper.
+Stop alt-tabbing to check what's next. Dayvu pins the **real Google Calendar** straight onto your desktop wallpaper — softly transparent, pinned beneath all your windows, and completely invisible to your mouse. You click, drag, and work right *through* it, like it's part of the background. Or tuck it **behind your desktop icons** and it becomes a live wallpaper.
 
 And because it's the live Google Calendar — not a copy — **it updates in real time**. Add an event from your phone, accept an invite on your laptop, and watch it appear on your desktop seconds later.
 
@@ -74,11 +76,11 @@ Transparency, live-wallpaper mode, edge shadows, hover-panel corner, start-with-
 
 ## 📥 Get it
 
-1. **[Download the latest installer](https://github.com/mkazemie/google-calendar-desktop-widget/releases/download/v1.3.2/CalendarWidgetSetup-1.3.2.exe)** (≈ 2 MB) and run it — it fetches anything else it needs automatically.
+1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.4.0/DayvuSetup-1.4.0.exe)** (≈ 2 MB) and run it — it fetches anything else it needs automatically.
 2. **Sign in** to your Google account on first launch.
 3. Hit the **mouse button** in the title bar — your calendar fades into the desktop. Done.
 
-> Works on Windows 11 and Windows 10. Free forever. See what changed in each version in the [release notes](https://github.com/mkazemie/google-calendar-desktop-widget/releases).
+> Works on Windows 11 and Windows 10. Free forever. See what changed in each version in the [release notes](https://github.com/mkazemie/dayvu/releases).
 
 ## ❤️ Support the project
 
@@ -94,7 +96,7 @@ Calendar Widget is free and always will be. If it earns a permanent spot on your
 
 © 2026 Mahdi Kazemiesfahani.
 
-Google Calendar Desktop Widget is free and open source under the **[GNU Affero General Public License v3.0](LICENSE)**. You may use, study, modify, and share it — as long as you keep it open source under the same license and credit the author.
+Dayvu is free and open source under the **[GNU Affero General Public License v3.0](LICENSE)**. You may use, study, modify, and share it — as long as you keep it open source under the same license and credit the author.
 
 **Building it into a proprietary or commercial product** (or any closed-source derivative)? The AGPL requires you to either release your product's full source under the AGPL, or obtain a separate commercial license. To discuss commercial licensing, reach out:
 

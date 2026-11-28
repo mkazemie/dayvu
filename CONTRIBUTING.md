@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in Google Calendar Desktop Widget!
+Thanks for your interest in Dayvu!
 
 ## License of contributions
 

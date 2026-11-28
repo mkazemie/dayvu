@@ -108,7 +108,7 @@
     <rect x="456" y="72" width="300" height="424" rx="10" fill="#000000" opacity="0.4"/>
     <rect x="450" y="66" width="300" height="424" rx="10" fill="#202124" stroke="#3c4043"/>
     <rect x="464" y="76" width="14" height="14" rx="3" fill="#1a73e8"/>
-    <text x="486" y="88" fill="#e8eaed" font-size="11">Google Calendar Desktop Widget</text>
+    <text x="486" y="88" fill="#e8eaed" font-size="11">Dayvu</text>
     <g stroke="#9aa0a6" stroke-width="1.4">
       <line x1="728" y1="78" x2="738" y2="88"/><line x1="738" y1="78" x2="728" y2="88"/>
     </g>

@@ -1,4 +1,4 @@
-// Google Calendar Desktop Widget
+// Dayvu
 // Copyright (C) 2026 Mahdi Kazemiesfahani
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -15,8 +15,8 @@ namespace CalendarWidget;
 /// </summary>
 public static class UpdateChecker
 {
-    public const string RepoUrl = "https://github.com/mkazemie/google-calendar-desktop-widget";
-    private const string LatestApi = "https://api.github.com/repos/mkazemie/google-calendar-desktop-widget/releases/latest";
+    public const string RepoUrl = "https://github.com/mkazemie/dayvu";
+    private const string LatestApi = "https://api.github.com/repos/mkazemie/dayvu/releases/latest";
 
     /// <summary>This build's version (from the project's Version property).</summary>
     public static Version Current { get; } =

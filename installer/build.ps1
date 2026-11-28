@@ -1,4 +1,4 @@
-# Google Calendar Desktop Widget
+# Dayvu
 # Copyright (C) 2026 Mahdi Kazemiesfahani
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
@@ -23,5 +23,5 @@ $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
 & $iscc "/Sazsign=powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$sign`" `$f" "$PSScriptRoot\CalendarWidget.iss"
 if ($LASTEXITCODE -ne 0) { throw 'ISCC failed (retry if it was "Resource update error (110)")' }
 
-Get-ChildItem "$PSScriptRoot\Output\CalendarWidgetSetup-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1 |
+Get-ChildItem "$PSScriptRoot\Output\DayvuSetup-$version.exe" |
     ForEach-Object { $s = Get-AuthenticodeSignature $_.FullName; "{0}: {1}, {2}" -f $_.Name, $s.Status, $s.SignerCertificate.Subject }

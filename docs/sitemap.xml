@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://mkazemie.github.io/google-calendar-desktop-widget/</loc>
-    <lastmod>2026-11-25</lastmod>
+    <loc>https://dayvu.app/</loc>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
-    <image:image><image:loc>https://mkazemie.github.io/google-calendar-desktop-widget/assets/og.png</image:loc></image:image>
-    <image:image><image:loc>https://mkazemie.github.io/google-calendar-desktop-widget/assets/hero.svg</image:loc></image:image>
-    <image:image><image:loc>https://mkazemie.github.io/google-calendar-desktop-widget/assets/wallpaper.svg</image:loc></image:image>
-    <image:image><image:loc>https://mkazemie.github.io/google-calendar-desktop-widget/assets/theme.svg</image:loc></image:image>
-    <image:image><image:loc>https://mkazemie.github.io/google-calendar-desktop-widget/assets/panel.svg</image:loc></image:image>
+    <image:image><image:loc>https://dayvu.app/assets/og.png</image:loc></image:image>
+    <image:image><image:loc>https://dayvu.app/assets/hero.svg</image:loc></image:image>
+    <image:image><image:loc>https://dayvu.app/assets/wallpaper.svg</image:loc></image:image>
+    <image:image><image:loc>https://dayvu.app/assets/theme.svg</image:loc></image:image>
+    <image:image><image:loc>https://dayvu.app/assets/panel.svg</image:loc></image:image>
   </url>
 </urlset>

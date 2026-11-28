@@ -1,4 +1,4 @@
-# Google Calendar Desktop Widget
+# Dayvu
 # Copyright (C) 2026 Mahdi Kazemiesfahani
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
@@ -41,13 +41,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          path-to-document: "https://github.com/mkazemie/google-calendar-desktop-widget/blob/main/CONTRIBUTING.md#license-of-contributions"
+          path-to-document: "https://github.com/mkazemie/dayvu/blob/main/CONTRIBUTING.md#license-of-contributions"
           path-to-signatures: "signatures/v1/cla.json"
           branch: "cla-signatures"
           allowlist: "mkazemie,*[bot]"
           custom-pr-sign-comment: "I have read CONTRIBUTING.md and agree to its contribution terms"
           custom-notsigned-prcomment: >-
             Thanks for your contribution! Before it can be merged, please read the
-            [contribution terms](https://github.com/mkazemie/google-calendar-desktop-widget/blob/main/CONTRIBUTING.md#license-of-contributions)
+            [contribution terms](https://github.com/mkazemie/dayvu/blob/main/CONTRIBUTING.md#license-of-contributions)
             and agree to them by posting the comment below. You only need to do this once.
           custom-allsigned-prcomment: "Everyone has agreed to the contribution terms. Thank you!"

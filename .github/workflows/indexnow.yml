@@ -1,4 +1,4 @@
-# Google Calendar Desktop Widget
+# Dayvu
 # Copyright (C) 2026 Mahdi Kazemiesfahani
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
@@ -26,7 +26,7 @@ jobs:
 
       - name: Ping IndexNow
         run: |
-          site=https://mkazemie.github.io/google-calendar-desktop-widget/
+          site=https://dayvu.app/
           key=69b14d16933c52a766be8cfc58db6c5a
           code=$(curl -sS -G -o /dev/null -w "%{http_code}" "https://api.indexnow.org/indexnow" \
             --data-urlencode "url=$site" \

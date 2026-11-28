@@ -1,4 +1,4 @@
-// Google Calendar Desktop Widget
+// Dayvu
 // Copyright (C) 2026 Mahdi Kazemiesfahani
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -53,7 +53,7 @@ public class SettingsForm : Form
     public SettingsForm(MainForm main, AppSettings settings)
     {
         this.main = main;
-        Text = "Google Calendar Desktop Widget";
+        Text = "Dayvu";
         AutoScaleMode = AutoScaleMode.None;  // LayoutForDpi scales everything itself
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = false;
@@ -300,7 +300,7 @@ public class SettingsForm : Form
         var wipeBtn = new TaskDialogButton("Sign out & delete all data");
         var page = new TaskDialogPage
         {
-            Caption = "Google Calendar Desktop Widget",
+            Caption = "Dayvu",
             Heading = "Sign out of Google?",
             Text = "Keep account: Google remembers this account, so signing back in is quicker.\n\n"
                  + "Delete all data: wipes the widget's entire browser profile (accounts, cookies, cache) — "

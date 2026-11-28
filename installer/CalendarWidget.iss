@@ -1,10 +1,12 @@
-; Inno Setup script for the Calendar Widget.
+; Inno Setup script for Dayvu, a desktop widget for Google Calendar.
+; Internal names (exe, install folder, AppId, data folder) keep "CalendarWidget" so
+; upgrades from the "Google Calendar Desktop Widget" era keep settings and sign-in.
 ; Ships the small framework-dependent build; if the machine lacks the .NET 8
 ; Desktop Runtime or the WebView2 runtime, they are downloaded and installed
 ; during setup instead of being bundled into the exe.
 
-#define MyAppName "Google Calendar Desktop Widget"
-#define MyAppVersion "1.3.2"
+#define MyAppName "Dayvu"
+#define MyAppVersion "1.4.0"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -14,8 +16,13 @@ AppVersion={#MyAppVersion}
 DefaultDirName={autopf}\CalendarWidget
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
+; a fresh group named after the new app name, not the one remembered from older installs
+UsePreviousGroup=no
 OutputDir=Output
-OutputBaseFilename=CalendarWidgetSetup-{#MyAppVersion}
+OutputBaseFilename=DayvuSetup-{#MyAppVersion}
+AppPublisher=Mahdi Kazemiesfahani
+AppPublisherURL=https://dayvu.app/
+AppSupportURL=https://github.com/mkazemie/dayvu/issues
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -30,6 +37,11 @@ SignedUninstaller=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; shortcuts from before the rename (1.3.x and earlier were "Google Calendar Desktop Widget")
+Type: filesandordirs; Name: "{autoprograms}\Google Calendar Desktop Widget"
+Type: files; Name: "{autodesktop}\Google Calendar Desktop Widget.lnk"
 
 [Files]
 Source: "..\CalendarWidget\bin\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs

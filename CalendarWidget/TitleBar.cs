@@ -1,4 +1,4 @@
-// Google Calendar Desktop Widget
+// Dayvu
 // Copyright (C) 2026 Mahdi Kazemiesfahani
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -71,7 +71,7 @@ public class TitleBar : Form
 
         title = new Label
         {
-            Text = "Google Calendar Desktop Widget",
+            Text = "Dayvu",
             AutoEllipsis = true,  // a narrow widget truncates the title instead of hiding it under the buttons
             BackColor = Color.Transparent,
         };

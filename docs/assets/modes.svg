@@ -33,7 +33,7 @@
       <rect x="344" y="57" width="16" height="16" rx="4" fill="#1a73e8"/>
       <rect x="347" y="61" width="10" height="8.5" fill="#ffffff"/>
       <rect x="347" y="61" width="10" height="2.6" fill="#174ea6"/>
-      <text x="370" y="70" fill="#3c4043" font-size="13">Google Calendar Desktop Widget</text>
+      <text x="370" y="70" fill="#3c4043" font-size="13">Dayvu</text>
       <g stroke="#3c4043" stroke-width="1.5" stroke-linecap="round">
         <line x1="1002" y1="60" x2="1012" y2="70"/><line x1="1012" y1="60" x2="1002" y2="70"/>
       </g>

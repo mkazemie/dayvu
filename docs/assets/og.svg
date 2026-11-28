@@ -41,8 +41,8 @@
   </g>
 
   <!-- title and pitch -->
-  <text x="72" y="262" fill="#ffffff" font-size="56" font-weight="700">Google Calendar</text>
-  <text x="72" y="326" fill="#ffffff" font-size="56" font-weight="700">Desktop Widget</text>
+  <text x="72" y="270" fill="#ffffff" font-size="72" font-weight="700">Dayvu</text>
+  <text x="72" y="326" fill="#ffffff" font-size="30" font-weight="600">Desktop widget for Google Calendar</text>
   <text x="72" y="380" fill="#c8d0e0" font-size="25">Your schedule, live on your Windows desktop</text>
   <g font-size="18" fill="#e8eaed" text-anchor="middle">
     <rect x="72" y="408" width="152" height="40" rx="20" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.28"/>

@@ -1,4 +1,4 @@
-// Google Calendar Desktop Widget
+// Dayvu
 // Copyright (C) 2026 Mahdi Kazemiesfahani
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -50,7 +50,7 @@ public class MainForm : Form
 
     public MainForm()
     {
-        Text = "Google Calendar Desktop Widget";
+        Text = "Dayvu";
         FormBorderStyle = FormBorderStyle.None;  // always borderless; TitleBar is the caption in interactive mode
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -98,7 +98,7 @@ public class MainForm : Form
             settings.NotifiedVersion = release.Version.ToString();
             settings.Save();
             tray.BalloonTipTitle = "Update available";
-            tray.BalloonTipText = $"Google Calendar Desktop Widget {release.Version} is out. Open Settings to download it.";
+            tray.BalloonTipText = $"Dayvu {release.Version} is out. Open Settings to download it.";
             tray.ShowBalloonTip(10000);
         }
     }
@@ -228,7 +228,7 @@ public class MainForm : Form
         SetClickThrough(!firstRun);
         if (firstRun)
         {
-            tray.BalloonTipTitle = "Google Calendar Desktop Widget";
+            tray.BalloonTipTitle = "Dayvu";
             tray.BalloonTipText = "Sign in to Google Calendar, then use the tray menu or the "
                 + "hover panel (bottom-right of the screen) to enable click-through mode.";
             tray.ShowBalloonTip(10000);
@@ -252,7 +252,7 @@ public class MainForm : Form
         catch (Exception ex)
         {
             MessageBox.Show("Failed to start the embedded browser (WebView2 runtime missing?):\n\n" + ex.Message,
-                "Google Calendar Desktop Widget", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                "Dayvu", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Application.Exit();
         }
     }
@@ -858,7 +858,7 @@ public class MainForm : Form
         menu.Items.Add("Exit", null, (_, _) => Application.Exit());
 
         tray.Icon = Icon ?? SystemIcons.Application;
-        tray.Text = "Google Calendar Desktop Widget";
+        tray.Text = "Dayvu";
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
         tray.DoubleClick += (_, _) => ShowSettings();
