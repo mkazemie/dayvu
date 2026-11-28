@@ -46,11 +46,12 @@ public class MainForm : Form
     private readonly System.Windows.Forms.Timer displaySettle = new() { Interval = 1500 };  // snap-back after monitors settle
     private readonly System.Windows.Forms.Timer dateTimer = new() { Interval = 60_000 };    // tray date icon rollover
     private Icon? dateIcon;
-    private int dateIconDay;
     private IntPtr foregroundHook;
     private NativeMethods.WinEventProc? foregroundProc;  // kept alive: the hook calls it from native code
     private bool allowRaise;          // lets RaiseAboveDesktop past the bottom-pinning in WndProc
-    private bool raisedAboveDesktop;  // widget lifted over the desktop window (Show Desktop / desktop click)
+    private bool raisedAboveDesktop;
+    private bool inSizeMove;          // the user is dragging or resizing: never move the window under them
+    private string dateIconKey = "";  // day + taskbar theme + mode the current tray icon was drawn for  // widget lifted over the desktop window (Show Desktop / desktop click)
 
     /// <summary>Raised when an option changes outside Settings (tray menu), so Settings can follow.</summary>
     public event EventHandler? OptionsChanged;
@@ -95,6 +96,8 @@ public class MainForm : Form
 
         displaySettle.Tick += (_, _) => { displaySettle.Stop(); EnsureOnScreen(); };
         dateTimer.Tick += (_, _) => UpdateTrayIcon();
+        // taskbar switched light/dark: redraw the date icon to match
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
     // once a minute after start, then daily; a newer version is announced once in the tray
@@ -323,6 +326,8 @@ public class MainForm : Form
         titleBar.UpdateState(enable, Opacity);
         UpdateTitleBarVisibility();
         titleBar.Reposition();
+        if (settings.TrayIconShowsDate)
+            UpdateTrayIcon();  // the date icon shows which mode is on
         ApplyEdgeShadows();  // widget mode only: they'd hide content while interacting
         settings.Save();
     }
@@ -398,6 +403,11 @@ public class MainForm : Form
 
         // monitors added/removed/rearranged: once things settle, bring the widget back if it
         // ended up off every screen. Only here and at startup, never on a timer.
+        if (m.Msg == 0x0231)       // WM_ENTERSIZEMOVE
+            inSizeMove = true;
+        else if (m.Msg == 0x0232)  // WM_EXITSIZEMOVE
+            inSizeMove = false;
+
         if (m.Msg == NativeMethods.WM_DISPLAYCHANGE)
         {
             displaySettle.Stop();
@@ -999,18 +1009,26 @@ public class MainForm : Form
             tray.Icon = Icon ?? SystemIcons.Application;
             TrayDateIcon.Free(dateIcon);
             dateIcon = null;
-            dateIconDay = 0;
+            dateIconKey = "";
             return;
         }
         dateTimer.Start();
         int today = DateTime.Now.Day;
-        if (dateIcon is not null && dateIconDay == today)
+        bool darkTaskbar = TrayDateIcon.TaskbarIsDark();
+        string key = $"{today}|{darkTaskbar}|{isClickThrough}";
+        if (dateIcon is not null && dateIconKey == key)
             return;
         var old = dateIcon;
-        dateIcon = TrayDateIcon.Create(today);
-        dateIconDay = today;
+        dateIcon = TrayDateIcon.Create(today, darkTaskbar, widgetMode: isClickThrough);
+        dateIconKey = key;
         tray.Icon = dateIcon;
         TrayDateIcon.Free(old);
+    }
+
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (settings.TrayIconShowsDate)
+            BeginInvoke(UpdateTrayIcon);  // raised on a system thread
     }
 
     // ---------------- window position safety ----------------
@@ -1024,6 +1042,11 @@ public class MainForm : Form
     {
         if (WindowState != FormWindowState.Normal)
             return;
+        if (inSizeMove)
+        {
+            displaySettle.Start();  // check again once the user lets go
+            return;
+        }
         var screenRect = attachedToDesktop ? boundsBeforeAttach : Bounds;
         int strip = Math.Max(titleBar.BarHeight, LogicalToDeviceUnits(24));
         var top = new Rectangle(screenRect.X, screenRect.Y, screenRect.Width, strip);
@@ -1119,6 +1142,7 @@ public class MainForm : Form
         if (isClickThrough && !attachedToDesktop)
             SaveBounds();
         settings.Save();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         if (foregroundHook != IntPtr.Zero)
             NativeMethods.UnhookWinEvent(foregroundHook);
         tray.Visible = false;
