@@ -55,90 +55,12 @@
   <rect x="72" y="478" width="336" height="56" rx="28" fill="#1a73e8"/>
   <text x="240" y="514" fill="#ffffff" font-size="21" font-weight="600" text-anchor="middle">Free for Windows 10 &amp; 11</text>
 
-  <!-- the widget in live-wallpaper mode: translucent calendar under the desktop icons -->
+  <!-- a crop of the real app (assets/hero.jpg): Google Calendar as the wallpaper, desktop icons on top -->
   <rect x="648" y="80" width="500" height="490" rx="14" fill="#000000" opacity="0.32"/>
-  <g clip-path="url(#win)" opacity="0.93">
-    <!-- title bar in widget mode: only its two buttons, in the calendar's light theme -->
-    <rect x="640" y="70" width="500" height="30" fill="#f8fafd"/>
-    <g transform="translate(1071 85)" fill="none" stroke="#1a73e8" stroke-width="1.6">
-      <rect x="-4.5" y="-7" width="9" height="14" rx="4.5"/><line x1="0" y1="-4.5" x2="0" y2="-1.5" stroke-linecap="round"/>
-    </g>
-    <g stroke="#3c4043" stroke-width="1.6" stroke-linecap="round">
-      <line x1="1110" y1="80.5" x2="1124" y2="80.5"/><line x1="1110" y1="85" x2="1124" y2="85"/><line x1="1110" y1="89.5" x2="1124" y2="89.5"/>
-    </g>
-
-    <!-- calendar page header -->
-    <rect x="640" y="100" width="500" height="460" fill="#f8fafd"/>
-    <rect x="676" y="110" width="16" height="16" rx="4" fill="#1a73e8"/>
-    <rect x="679" y="114" width="10" height="8.5" fill="#ffffff"/>
-    <rect x="679" y="114" width="10" height="2.6" fill="#174ea6"/>
-    <text x="700" y="124" fill="#1f1f1f" font-size="14">Calendar</text>
-    <rect x="772" y="108" width="48" height="22" rx="11" fill="none" stroke="#747775"/>
-    <text x="796" y="123" fill="#1f1f1f" font-size="10.5" text-anchor="middle">Today</text>
-    <text x="832" y="125" fill="#444746" font-size="15">‹</text>
-    <text x="848" y="125" fill="#444746" font-size="15">›</text>
-    <text x="868" y="125" fill="#1f1f1f" font-size="14">November 2026</text>
-
-    <!-- week grid -->
-    <rect x="644" y="140" width="492" height="430" rx="12" fill="#ffffff"/>
-    <g fill="#444746" font-size="10" text-anchor="middle">
-      <text x="722" y="158">MON</text><text x="814" y="158">TUE</text><text x="906" y="158" fill="#1a73e8">WED</text>
-      <text x="998" y="158">THU</text><text x="1090" y="158">FRI</text>
-    </g>
-    <circle cx="906" cy="178" r="14" fill="#1a73e8"/>
-    <g fill="#1f1f1f" font-size="18" text-anchor="middle">
-      <text x="722" y="184">16</text><text x="814" y="184">17</text><text x="906" y="184" fill="#ffffff">18</text>
-      <text x="998" y="184">19</text><text x="1090" y="184">20</text>
-    </g>
-    <g stroke="#dadce0" stroke-width="1">
-      <line x1="644" y1="198" x2="1136" y2="198"/><line x1="676" y1="254" x2="1136" y2="254"/>
-      <line x1="676" y1="310" x2="1136" y2="310"/><line x1="676" y1="366" x2="1136" y2="366"/>
-      <line x1="676" y1="422" x2="1136" y2="422"/><line x1="676" y1="478" x2="1136" y2="478"/>
-      <line x1="676" y1="534" x2="1136" y2="534"/>
-      <line x1="676" y1="198" x2="676" y2="560"/><line x1="768" y1="198" x2="768" y2="560"/>
-      <line x1="860" y1="198" x2="860" y2="560"/><line x1="952" y1="198" x2="952" y2="560"/>
-      <line x1="1044" y1="198" x2="1044" y2="560"/>
-    </g>
-    <g fill="#ffffff" font-size="10.5">
-      <rect x="680" y="200" width="84" height="42" rx="6" fill="#1a73e8"/>
-      <text x="686" y="215" font-weight="600">Team sync</text><text x="686" y="229" font-size="9" opacity="0.85">9:00 – 9:45</text>
-      <rect x="772" y="256" width="84" height="110" rx="6" fill="#0b8043"/>
-      <text x="778" y="271" font-weight="600">Deep work</text><text x="778" y="285" font-size="9" opacity="0.85">10:00 – 12:00</text>
-      <rect x="864" y="396" width="84" height="42" rx="6" fill="#f4511e"/>
-      <text x="870" y="411" font-weight="600">Lunch w/ Sara</text><text x="870" y="425" font-size="9" opacity="0.85">12:30 – 13:15</text>
-      <rect x="956" y="228" width="84" height="82" rx="6" fill="#8e24aa"/>
-      <text x="962" y="243" font-weight="600">Design review</text><text x="962" y="257" font-size="9" opacity="0.85">9:30 – 11:00</text>
-      <rect x="956" y="424" width="84" height="52" rx="6" fill="#f6bf26"/>
-      <text x="962" y="439" font-weight="600" fill="#3c4043">Gym</text><text x="962" y="453" font-size="9" fill="#3c4043" opacity="0.85">13:00 – 14:00</text>
-      <rect x="1048" y="256" width="84" height="40" rx="6" fill="#7986cb"/>
-      <text x="1054" y="271" font-weight="600">1:1 with Alex</text><text x="1054" y="285" font-size="9" opacity="0.85">10:00 – 10:45</text>
-      <rect x="1048" y="480" width="84" height="50" rx="6" fill="#039be5"/>
-      <text x="1054" y="495" font-weight="600">Dentist</text><text x="1054" y="509" font-size="9" opacity="0.85">14:00 – 15:00</text>
-    </g>
-    <line x1="860" y1="378" x2="952" y2="378" stroke="#ea4335" stroke-width="2.5"/>
-    <circle cx="860" cy="378" r="5" fill="#ea4335"/>
-
-    <!-- edge shadow behind the icons -->
-    <rect x="640" y="100" width="150" height="460" fill="url(#shade)"/>
+  <g clip-path="url(#win)">
+    <svg x="640" y="70" width="500" height="490" viewBox="0 0 860 843" preserveAspectRatio="xMidYMid slice">
+      <image href="hero.jpg" width="1920" height="1080"/>
+    </svg>
   </g>
-
-  <!-- desktop icons on top of the calendar -->
-  <g filter="url(#lift)" font-size="11" fill="#ffffff" text-anchor="middle">
-    <rect x="652" y="206" width="20" height="8" rx="2" fill="#e0a800"/>
-    <rect x="652" y="210" width="48" height="34" rx="4" fill="#f6bf26"/>
-    <text x="676" y="262">Projects</text>
-    <rect x="652" y="288" width="48" height="38" rx="5" fill="#4facfe"/>
-    <circle cx="665" cy="300" r="4.5" fill="#ffffff" opacity="0.9"/>
-    <path d="M654 324 l14 -14 10 9 7 -6 13 11 z" fill="#1a57b8"/>
-    <text x="676" y="344">Photos</text>
-    <rect x="658" y="368" width="36" height="46" rx="4" fill="#f1f3f4"/>
-    <g stroke="#9aa0a6" stroke-width="2">
-      <line x1="665" y1="380" x2="687" y2="380"/><line x1="665" y1="388" x2="687" y2="388"/><line x1="665" y1="396" x2="681" y2="396"/>
-    </g>
-    <text x="676" y="430">Notes</text>
-  </g>
-
-  <!-- a click landing on an icon, through the calendar -->
-  <circle cx="680" cy="306" r="20" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.55"/>
-  <path d="M684 310 L684 332 L690 326 L694 336 L698.5 334 L694.5 324 L702 324 Z" fill="#ffffff" stroke="#3c4043" stroke-width="1.4"/>
+  <rect x="640" y="70" width="500" height="490" rx="10" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
 </svg>
