@@ -95,6 +95,53 @@ internal static class NativeMethods
     public static void SendToBottom(IntPtr hwnd) =>
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE_NOMOVE_NOACTIVATE);
 
+    // ---- Show Desktop (Win+D) and the tray date icon ----
+
+    public const int WM_SYSCOMMAND = 0x0112;
+    public const int SC_MASK = 0xFFF0, SC_SIZE = 0xF000, SC_MOVE = 0xF010, SC_MAXIMIZE = 0xF030;
+    public const uint GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    public static IntPtr FindWindow(string className, string? windowName) => FindWindowW(className, windowName);
+    public const int SW_SHOWNOACTIVATE = 4;
+    public static readonly IntPtr HWND_TOP = IntPtr.Zero;
+    public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    public const uint WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+    public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmod, WinEventProc proc, uint pid, uint tid, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnhookWinEvent(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+
+    [DllImport("user32.dll")]
+    public static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+
+    public static string ClassName(IntPtr hwnd)
+    {
+        var sb = new System.Text.StringBuilder(64);
+        return GetClassName(hwnd, sb, sb.Capacity) > 0 ? sb.ToString() : "";
+    }
+
+    /// <summary>The shell's desktop windows: what takes the foreground on a desktop click or Win+D.</summary>
+    public static bool IsDesktopWindow(IntPtr hwnd) => ClassName(hwnd) is "Progman" or "WorkerW";
+
     // ---- live-wallpaper mode: reparent the widget behind the desktop icons ----
 
     [DllImport("user32.dll")]
@@ -264,6 +311,20 @@ internal static class NativeMethods
     {
         int pref = 2;  // DWMWCP_ROUND
         DwmSetWindowAttribute(hwnd, 33, ref pref, sizeof(int));  // DWMWA_WINDOW_CORNER_PREFERENCE
+    }
+
+    /// <summary>
+    /// Light or dark native title bar, and on Windows 11 a caption painted in
+    /// <paramref name="caption"/> so the title bar blends into the window's own background.
+    /// </summary>
+    public static void ApplyTitleBarTheme(IntPtr hwnd, bool dark, Color caption)
+    {
+        int on = dark ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));  // DWMWA_USE_IMMERSIVE_DARK_MODE
+        int colorRef = caption.R | (caption.G << 8) | (caption.B << 16);
+        DwmSetWindowAttribute(hwnd, 35, ref colorRef, sizeof(int));  // DWMWA_CAPTION_COLOR (ignored before Win11)
+        // a live theme switch: make Windows repaint the frame with the new attributes
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);  // NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
     }
 
     public static void ApplyDarkTitleBar(IntPtr hwnd)

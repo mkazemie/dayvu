@@ -44,6 +44,9 @@ public class TitleBar : Form
     public event EventHandler? BarHeightChanged;
 
     // the bar must never steal focus from the owner or anything else
+    /// <summary>"Allow moving and resizing": off = the bar no longer drags or maximizes the window.</summary>
+    public bool AllowMove { get; set; } = true;
+
     protected override bool ShowWithoutActivation => true;
 
     protected override CreateParams CreateParams
@@ -79,6 +82,10 @@ public class TitleBar : Form
         btnToggle = MakeButton("");  // mouse: toggle click-through
         btnMenu = MakeButton("");    // hamburger: settings
         btnClose = MakeButton("");   // ChromeClose
+        // names for screen readers and UI automation (the glyphs alone say nothing)
+        btnToggle.AccessibleName = "Switch between widget and interactive mode";
+        btnMenu.AccessibleName = "Settings";
+        btnClose.AccessibleName = "Close";
         btnToggle.Click += (_, _) => onToggle();
         btnMenu.Click += (_, _) => onSettings();
         btnClose.Click += (_, _) => Application.Exit();
@@ -230,7 +237,7 @@ public class TitleBar : Form
     {
         // widget mode: the bar only hosts the toggle/settings buttons — the pinned
         // widget must not be movable or maximizable by accident
-        if (clickThrough || e.Button != MouseButtons.Left)
+        if (clickThrough || !AllowMove || e.Button != MouseButtons.Left)
             return;
         if (e.Clicks == 2)
         {

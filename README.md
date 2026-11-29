@@ -9,15 +9,15 @@
 **Your Google Calendar, living on your desktop.**
 Transparent. Click-through. Always up to date. Never in the way.
 
-🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://github.com/mkazemie/dayvu/releases/download/v1.4.0/DayvuSetup-1.4.0.exe)**
+🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://github.com/mkazemie/dayvu/releases/download/v1.5.0/DayvuSetup-1.5.0.exe)**
 
-<img src="assets/hero.svg" width="100%" alt="A transparent Google Calendar widget on a Windows desktop: a file is opened and the desktop menu is right-clicked straight through it, and an event added on a phone appears on it seconds later"/>
+<img src="assets/hero.jpg" width="100%" alt="Dayvu on a Windows 11 desktop: Google Calendar's week view fills the whole screen as the wallpaper, with the desktop icons on top of it and a soft dark shadow behind them"/>
 
 </div>
 
 ## Your schedule, always one glance away
 
-Stop alt-tabbing to check what's next. Dayvu pins the **real Google Calendar** straight onto your desktop wallpaper — softly transparent, pinned beneath all your windows, and completely invisible to your mouse. You click, drag, and work right *through* it, like it's part of the background. Or tuck it **behind your desktop icons** and it becomes a live wallpaper.
+Stop alt-tabbing to check what's next. Dayvu makes the **real Google Calendar** your desktop: tucked **behind your desktop icons** as a live wallpaper, or as a see-through widget on top of them. Either way it sits beneath all your windows and is invisible to your mouse — you click, drag and work right *through* it, like it's part of the background.
 
 And because it's the live Google Calendar — not a copy — **it updates in real time**. Add an event from your phone, accept an invite on your laptop, and watch it appear on your desktop seconds later.
 
@@ -30,24 +30,24 @@ And because it's the live Google Calendar — not a copy — **it updates in rea
 - 🌫️ **Edge shadows** — soft dark fades on the calendar's left and right edges keep desktop icons readable, even over a busy week.
 - 🌗 **Matches your calendar** — light or dark, the title bar and window frame follow Google Calendar's own theme automatically.
 - 👻 **As subtle as you want** — transparency from 0 to 95 %, so it melts into your wallpaper. Every change previews live.
-- 📌 **Stays in the background** — pinned to the bottom; it never pops over your work, never steals focus, never interrupts a game or a full-screen video.
-- 🖥️ **Feels native** — snap it, maximize it, drag it between monitors like any Windows 11 app. Sharp at every display scale.
-- 🚀 **Set and forget** — starts with Windows, sits quietly in the tray, remembers your sign-in.
+- 📌 **Stays in the background** — pinned to the bottom and still there when you press **Win+D**; it never pops over your work, never steals focus, never interrupts a game or a full-screen video.
+- 🖥️ **Feels native** — snap it, maximize it, drag it between monitors like any Windows 11 app, or lock it in place. Sharp at every display scale.
+- 🚀 **Set and forget** — starts with Windows, remembers your sign-in, and every switch is in its tray menu (it can even show today's date as the tray icon).
 
 ## 🖱️ One button, two modes
 
-In widget mode the title bar shrinks to just its two buttons and everything else lets your clicks through. The mouse button **stays clickable** — flipping back to a full, editable calendar is always exactly one click away.
+In widget mode your clicks — even right-clicks — go straight through the calendar to the desktop. The title-bar mouse button **stays clickable**: one click gives you a normal window to add or edit events, one more puts it back. (Shown here at 27 % transparency, so you can see the desktop underneath.)
 
 <div align="center">
-<img src="assets/modes.svg" width="100%" alt="Clicking the title-bar mouse button switches between interactive mode, a normal window, and widget mode, a faded click-through calendar where only the mouse and menu buttons stay clickable."/>
+<img src="assets/modes.jpg" width="100%" alt="The calendar switched to a normal, editable window with one click on the title-bar mouse button."/>
 </div>
 
-## 👆 Yes — even right-click goes through
+## 📌 Never in the way, always within reach
 
-The widget is completely invisible to your mouse. Right-click your wallpaper and Windows answers, not the calendar — the desktop context menu opens straight through it, exactly as if the calendar weren't there.
+Apps open on top of it as usual. **Win+D** hides your windows but keeps your calendar. Point at a screen corner for its buttons, and reach every switch from the tray icon — even hiding the title bar.
 
 <div align="center">
-<img src="assets/rightclick.svg" width="100%" alt="Right-clicking the desktop through the transparent calendar opens the normal Windows context menu."/>
+<img src="assets/background.jpg" width="100%" alt="After Win+D, every window is hidden but Google Calendar stays on the desktop under the icons."/>
 </div>
 
 ## 🖼️ Make it your live wallpaper
@@ -55,7 +55,7 @@ The widget is completely invisible to your mouse. Right-click your wallpaper and
 Turn on **Sit behind desktop icons** and, in widget mode, the calendar slides under your desktop icons — just like a wallpaper. Add **edge shadows** and the icon labels stay crisp on top of your schedule. The title-bar buttons stay above the icons, so editing is still one click away.
 
 <div align="center">
-<img src="assets/wallpaper.svg" width="100%" alt="The calendar moves behind the desktop icons, an edge shadow fades in behind them to keep their labels readable, and an icon is double-clicked on top of the calendar."/>
+<img src="assets/wallpaper.jpg" width="100%" alt="Google Calendar fills the desktop under the icons; in Settings the left edge shadow is turned up and a dark fade appears behind the icons."/>
 </div>
 
 ## 🌗 Light or dark — it matches your calendar
@@ -63,20 +63,28 @@ Turn on **Sit behind desktop icons** and, in widget mode, the calendar slides un
 Switch Google Calendar to dark mode in its own settings (gear icon) and the widget's title bar, window frame and hover panel follow within a second. Nothing to set up in the widget.
 
 <div align="center">
-<img src="assets/theme.svg" width="100%" alt="Google Calendar is switched to its dark theme and the widget's title bar and frame turn dark a moment later, then both switch back to light."/>
+<img src="assets/theme.jpg" width="100%" alt="The same screen split in two: on the left Google Calendar's light theme with a light title bar, on the right its dark theme with a dark title bar."/>
+</div>
+
+## 📐 Full screen or just a corner
+
+Snap it, maximize it, resize it from any edge, or move it to another monitor; it stays sharp at every display scale. Found the right spot? **Lock it in place** from Settings or the tray.
+
+<div align="center">
+<img src="assets/size.jpg" width="100%" alt="Dayvu as a normal window in the middle of the desktop, about half the screen wide."/>
 </div>
 
 ## 🎛️ A tiny control panel runs everything
 
-Transparency, live-wallpaper mode, edge shadows, hover-panel corner, start-with-Windows, sign-out — all in one small panel. Changes preview live as you drag.
+Transparency, live-wallpaper mode, edge shadows, the title bar, Win+D, the position lock, the hover panel, today's date in the tray icon, start with Windows, sign-in and sign-out. Changes preview live, and every switch is in the tray menu too.
 
 <div align="center">
-<img src="assets/panel.svg" width="100%" alt="The Settings window: dragging the transparency slider fades the calendar, ticking Sit behind desktop icons brings the icons on top, and dragging the edge-shadow handles darkens the calendar's edges."/>
+<img src="assets/settings.jpg" width="100%" alt="The Dayvu settings window with its Look, Behaviour, Tray and hover panel, and General sections, next to the tray menu with the same switches."/>
 </div>
 
 ## 📥 Get it
 
-1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.4.0/DayvuSetup-1.4.0.exe)** (≈ 2 MB) and run it — it fetches anything else it needs automatically.
+1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.5.0/DayvuSetup-1.5.0.exe)** (about 50 MB, everything included) and run it.
 2. **Sign in** to your Google account on first launch.
 3. Hit the **mouse button** in the title bar — your calendar fades into the desktop. Done.
 

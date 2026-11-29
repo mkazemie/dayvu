@@ -38,6 +38,19 @@ public class AppSettings
     // calendar's light/dark theme instead of flashing the default until the page loads
     public string? ThemeColor { get; set; }
 
+    // widget mode shows the title bar's buttons; off = a clean calendar (tray and hover panel
+    // still reach everything). Interactive mode always shows the bar: it's the move handle.
+    public bool ShowTitleBar { get; set; } = true;
+
+    // interactive mode can move/resize/maximize the window; off locks it where it is
+    public bool AllowMoveResize { get; set; } = true;
+
+    // widget mode stays visible when Show Desktop (Win+D) or a desktop click raises the desktop
+    public bool StayOnShowDesktop { get; set; } = true;
+
+    // the tray icon shows today's day of the month instead of the app icon
+    public bool TrayIconShowsDate { get; set; }
+
     // newest version already announced in the tray, so each release is announced only once
     public string? NotifiedVersion { get; set; }
 

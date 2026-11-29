@@ -1,12 +1,12 @@
 ; Inno Setup script for Dayvu, a desktop widget for Google Calendar.
 ; Internal names (exe, install folder, AppId, data folder) keep "CalendarWidget" so
 ; upgrades from the "Google Calendar Desktop Widget" era keep settings and sign-in.
-; Ships the small framework-dependent build; if the machine lacks the .NET 8
-; Desktop Runtime or the WebView2 runtime, they are downloaded and installed
-; during setup instead of being bundled into the exe.
+; Ships a self-contained build (.NET 8 bundled, no separate runtime install: fast and
+; reliable first installs). Only the WebView2 runtime is downloaded during setup, and
+; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.5.0"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -23,7 +23,7 @@ OutputBaseFilename=DayvuSetup-{#MyAppVersion}
 AppPublisher=Mahdi Kazemiesfahani
 AppPublisherURL=https://dayvu.app/
 AppSupportURL=https://github.com/mkazemie/dayvu/issues
-Compression=lzma2
+Compression=lzma2/ultra64
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 ; admin rights: the runtime installers are machine-wide anyway
@@ -44,6 +44,9 @@ Type: filesandordirs; Name: "{autoprograms}\Google Calendar Desktop Widget"
 Type: files; Name: "{autodesktop}\Google Calendar Desktop Widget.lnk"
 
 [Files]
+; keep BOTH WebView2Loader.dll copies (root and runtimes\win-x64\native): the WebView2 WinForms
+; control loads the ROOT one; without it a clean PC fails with "Unable to load DLL
+; WebView2Loader.dll" (caught by the sandbox test, 2026-11-28; a dev PC may find another copy)
 Source: "..\CalendarWidget\bin\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
@@ -55,22 +58,11 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 
 [Code]
 const
-  // aka.ms link always resolves to the latest 8.0.x desktop runtime
-  DotNetURL = 'https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe';
   // Evergreen WebView2 bootstrapper (tiny; itself downloads the runtime)
   WebView2URL = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
 
 var
   DownloadPage: TDownloadWizardPage;
-
-function IsDotNet8DesktopInstalled: Boolean;
-var
-  FindRec: TFindRec;
-begin
-  Result := FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\8.*'), FindRec);
-  if Result then
-    FindClose(FindRec);
-end;
 
 function IsWebView2Installed: Boolean;
 var
@@ -105,22 +97,18 @@ end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  NeedDotNet, NeedWebView: Boolean;
+  NeedWebView: Boolean;
 begin
   Result := True;
   if CurPageID <> wpReady then
     Exit;
 
-  NeedDotNet := not IsDotNet8DesktopInstalled;
   NeedWebView := not IsWebView2Installed;
-  if not (NeedDotNet or NeedWebView) then
+  if not NeedWebView then
     Exit;
 
   DownloadPage.Clear;
-  if NeedDotNet then
-    DownloadPage.Add(DotNetURL, 'dotnet8-desktop-runtime.exe', '');
-  if NeedWebView then
-    DownloadPage.Add(WebView2URL, 'webview2-bootstrapper.exe', '');
+  DownloadPage.Add(WebView2URL, 'webview2-bootstrapper.exe', '');
 
   DownloadPage.Show;
   try
@@ -133,14 +121,7 @@ begin
       Exit;
     end;
 
-    if NeedDotNet and not RunInstaller('dotnet8-desktop-runtime.exe',
-        '/install /quiet /norestart', '.NET 8 Desktop Runtime') then
-    begin
-      Result := False;
-      Exit;
-    end;
-
-    if NeedWebView and not RunInstaller('webview2-bootstrapper.exe',
+    if not RunInstaller('webview2-bootstrapper.exe',
         '/silent /install', 'WebView2 Runtime') then
     begin
       Result := False;
@@ -151,12 +132,36 @@ begin
   end;
 end;
 
+// Close a running Dayvu before its files are replaced or removed. Restart Manager's close
+// request isn't enough: the app (WebView2 teardown) lets go of its files too slowly, so an
+// upgrade while it runs (the usual case, it starts with Windows) failed on a locked DLL.
+// Ask nicely first, like the Close button, then make sure it's gone.
+procedure StopDayvu;
+var
+  Code: Integer;
+begin
+  if Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Sleep(3000);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(800);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopDayvu;
+  Result := '';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usUninstall then
+    StopDayvu;
   // user data (settings + Google session in the WebView2 profile) lives in
-  // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall
+  // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall.
+  // Suppressible: a silent uninstall (/SUPPRESSMSGBOXES, e.g. IT tools or winget) must not
+  // wait on a question nobody sees; it takes the safe answer and keeps the data.
   if CurUninstallStep = usPostUninstall then
-    if MsgBox('Also remove saved settings and the Google sign-in data?',
-        mbConfirmation, MB_YESNO) = IDYES then
+    if SuppressibleMsgBox('Also remove saved settings and the Google sign-in data?',
+        mbConfirmation, MB_YESNO, IDNO) = IDYES then
       DelTree(ExpandConstant('{localappdata}\CalendarWidget'), True, True, True);
 end;
