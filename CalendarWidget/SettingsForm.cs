@@ -497,6 +497,8 @@ public class SettingsForm : Form
         }
         btnAccount.Text = signedIn ? "Sign out" : "Sign in";
         dAccount.Text = signedIn ? "Signed in. Your session stays on this PC." : "Not signed in.";
+        if (IsHandleCreated)
+            LayoutForDpi(DeviceDpi);  // the new text can need another line: re-stack the rows
     }
 
     private async void OnAccountClick(object? sender, EventArgs e)
