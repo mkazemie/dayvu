@@ -13,7 +13,10 @@ $sign = Join-Path $PSScriptRoot 'signing\sign.ps1'
 $version = [regex]::Match((Get-Content "$PSScriptRoot\CalendarWidget.iss" -Raw), '#define MyAppVersion "([^"]+)"').Groups[1].Value
 if (-not $version) { throw 'MyAppVersion not found in CalendarWidget.iss' }
 
-dotnet publish "$root\CalendarWidget" -c Release -r win-x64 --no-self-contained -o "$root\CalendarWidget\bin\publish" -p:Version=$version
+# start clean: leftovers from an older build would be packed into the installer too
+Remove-Item "$root\CalendarWidget\bin\publish" -Recurse -Force -ErrorAction SilentlyContinue
+# self-contained: .NET 8 ships inside the app, so first installs need no runtime download
+dotnet publish "$root\CalendarWidget" -c Release -r win-x64 --self-contained true -o "$root\CalendarWidget\bin\publish" -p:Version=$version
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 
 & $sign "$root\CalendarWidget\bin\publish\CalendarWidget.exe" "$root\CalendarWidget\bin\publish\CalendarWidget.dll"

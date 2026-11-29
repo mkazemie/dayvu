@@ -76,7 +76,7 @@ Transparency, live-wallpaper mode, edge shadows, hover-panel corner, start-with-
 
 ## 📥 Get it
 
-1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.4.0/DayvuSetup-1.4.0.exe)** (≈ 2 MB) and run it — it fetches anything else it needs automatically.
+1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.4.0/DayvuSetup-1.4.0.exe)** (about 50 MB, everything included) and run it.
 2. **Sign in** to your Google account on first launch.
 3. Hit the **mouse button** in the title bar — your calendar fades into the desktop. Done.
 

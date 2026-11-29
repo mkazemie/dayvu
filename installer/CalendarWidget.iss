@@ -1,9 +1,9 @@
 ; Inno Setup script for Dayvu, a desktop widget for Google Calendar.
 ; Internal names (exe, install folder, AppId, data folder) keep "CalendarWidget" so
 ; upgrades from the "Google Calendar Desktop Widget" era keep settings and sign-in.
-; Ships the small framework-dependent build; if the machine lacks the .NET 8
-; Desktop Runtime or the WebView2 runtime, they are downloaded and installed
-; during setup instead of being bundled into the exe.
+; Ships a self-contained build (.NET 8 bundled, no separate runtime install: fast and
+; reliable first installs). Only the WebView2 runtime is downloaded during setup, and
+; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
 #define MyAppVersion "1.5.0"
@@ -23,7 +23,7 @@ OutputBaseFilename=DayvuSetup-{#MyAppVersion}
 AppPublisher=Mahdi Kazemiesfahani
 AppPublisherURL=https://dayvu.app/
 AppSupportURL=https://github.com/mkazemie/dayvu/issues
-Compression=lzma2
+Compression=lzma2/ultra64
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 ; admin rights: the runtime installers are machine-wide anyway
@@ -58,22 +58,11 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 
 [Code]
 const
-  // aka.ms link always resolves to the latest 8.0.x desktop runtime
-  DotNetURL = 'https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe';
   // Evergreen WebView2 bootstrapper (tiny; itself downloads the runtime)
   WebView2URL = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
 
 var
   DownloadPage: TDownloadWizardPage;
-
-function IsDotNet8DesktopInstalled: Boolean;
-var
-  FindRec: TFindRec;
-begin
-  Result := FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\8.*'), FindRec);
-  if Result then
-    FindClose(FindRec);
-end;
 
 function IsWebView2Installed: Boolean;
 var
@@ -108,22 +97,18 @@ end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  NeedDotNet, NeedWebView: Boolean;
+  NeedWebView: Boolean;
 begin
   Result := True;
   if CurPageID <> wpReady then
     Exit;
 
-  NeedDotNet := not IsDotNet8DesktopInstalled;
   NeedWebView := not IsWebView2Installed;
-  if not (NeedDotNet or NeedWebView) then
+  if not NeedWebView then
     Exit;
 
   DownloadPage.Clear;
-  if NeedDotNet then
-    DownloadPage.Add(DotNetURL, 'dotnet8-desktop-runtime.exe', '');
-  if NeedWebView then
-    DownloadPage.Add(WebView2URL, 'webview2-bootstrapper.exe', '');
+  DownloadPage.Add(WebView2URL, 'webview2-bootstrapper.exe', '');
 
   DownloadPage.Show;
   try
@@ -136,14 +121,7 @@ begin
       Exit;
     end;
 
-    if NeedDotNet and not RunInstaller('dotnet8-desktop-runtime.exe',
-        '/install /quiet /norestart', '.NET 8 Desktop Runtime') then
-    begin
-      Result := False;
-      Exit;
-    end;
-
-    if NeedWebView and not RunInstaller('webview2-bootstrapper.exe',
+    if not RunInstaller('webview2-bootstrapper.exe',
         '/silent /install', 'WebView2 Runtime') then
     begin
       Result := False;
