@@ -42,13 +42,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; shortcuts from before the rename (1.3.x and earlier were "Google Calendar Desktop Widget")
 Type: filesandordirs; Name: "{autoprograms}\Google Calendar Desktop Widget"
 Type: files; Name: "{autodesktop}\Google Calendar Desktop Widget.lnk"
-; the duplicate WebView2 loader shipped by 1.4.0 and earlier (see [Files])
-Type: files; Name: "{app}\WebView2Loader.dll"
 
 [Files]
-; the WebView2 package also drops an identical WebView2Loader.dll in the root; the app loads
-; the one CalendarWidget.deps.json lists (runtimes\win-x64\native), so the root copy is skipped
-Source: "..\CalendarWidget\bin\publish\*"; DestDir: "{app}"; Excludes: "\WebView2Loader.dll"; Flags: ignoreversion recursesubdirs
+; keep BOTH WebView2Loader.dll copies (root and runtimes\win-x64\native): the WebView2 WinForms
+; control loads the ROOT one; without it a clean PC fails with "Unable to load DLL
+; WebView2Loader.dll" (caught by the sandbox test, 2026-11-28; a dev PC may find another copy)
+Source: "..\CalendarWidget\bin\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

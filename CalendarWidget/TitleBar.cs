@@ -82,6 +82,10 @@ public class TitleBar : Form
         btnToggle = MakeButton("");  // mouse: toggle click-through
         btnMenu = MakeButton("");    // hamburger: settings
         btnClose = MakeButton("");   // ChromeClose
+        // names for screen readers and UI automation (the glyphs alone say nothing)
+        btnToggle.AccessibleName = "Switch between widget and interactive mode";
+        btnMenu.AccessibleName = "Settings";
+        btnClose.AccessibleName = "Close";
         btnToggle.Click += (_, _) => onToggle();
         btnMenu.Click += (_, _) => onSettings();
         btnClose.Click += (_, _) => Application.Exit();
