@@ -132,8 +132,30 @@ begin
   end;
 end;
 
+// Close a running Dayvu before its files are replaced or removed. Restart Manager's close
+// request isn't enough: the app (WebView2 teardown) lets go of its files too slowly, so an
+// upgrade while it runs (the usual case, it starts with Windows) failed on a locked DLL.
+// Ask nicely first, like the Close button, then make sure it's gone.
+procedure StopDayvu;
+var
+  Code: Integer;
+begin
+  if Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Sleep(3000);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(800);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopDayvu;
+  Result := '';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usUninstall then
+    StopDayvu;
   // user data (settings + Google session in the WebView2 profile) lives in
   // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall.
   // Suppressible: a silent uninstall (/SUPPRESSMSGBOXES, e.g. IT tools or winget) must not
