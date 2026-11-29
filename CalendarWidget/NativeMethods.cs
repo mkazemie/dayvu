@@ -99,7 +99,12 @@ internal static class NativeMethods
 
     public const int WM_SYSCOMMAND = 0x0112;
     public const int SC_MASK = 0xFFF0, SC_SIZE = 0xF000, SC_MOVE = 0xF010, SC_MAXIMIZE = 0xF030;
-    public const uint GW_HWNDPREV = 3;
+    public const uint GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    public static IntPtr FindWindow(string className, string? windowName) => FindWindowW(className, windowName);
     public const int SW_SHOWNOACTIVATE = 4;
     public static readonly IntPtr HWND_TOP = IntPtr.Zero;
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;

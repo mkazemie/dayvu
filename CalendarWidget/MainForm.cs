@@ -46,10 +46,7 @@ public class MainForm : Form
     private readonly System.Windows.Forms.Timer displaySettle = new() { Interval = 1500 };  // snap-back after monitors settle
     private readonly System.Windows.Forms.Timer dateTimer = new() { Interval = 60_000 };    // tray date icon rollover
     private Icon? dateIcon;
-    private IntPtr foregroundHook;
-    private NativeMethods.WinEventProc? foregroundProc;  // kept alive: the hook calls it from native code
-    private bool allowRaise;          // lets RaiseAboveDesktop past the bottom-pinning in WndProc
-    private bool raisedAboveDesktop;
+    private int desktopCheckTick;     // throttle for the "still above the desktop?" check
     private bool inSizeMove;          // the user is dragging or resizing: never move the window under them
     private string dateIconKey = "";  // day + taskbar theme + mode the current tray icon was drawn for  // widget lifted over the desktop window (Show Desktop / desktop click)
 
@@ -250,9 +247,6 @@ public class MainForm : Form
 
         EnsureOnScreen();  // e.g. saved on a monitor that's gone now
         titleBar.AllowMove = settings.AllowMoveResize;
-        foregroundProc = OnForegroundChanged;
-        foregroundHook = NativeMethods.SetWinEventHook(NativeMethods.EVENT_SYSTEM_FOREGROUND, NativeMethods.EVENT_SYSTEM_FOREGROUND,
-            IntPtr.Zero, foregroundProc, 0, 0, NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
         UpdateTrayIcon();
 
         // first run: stay interactive so the user can sign in to Google;
@@ -332,15 +326,25 @@ public class MainForm : Form
         settings.Save();
     }
 
-    // pin the window to the bottom of the Z-order: any attempt to raise it
-    // (taskbar click, alt-tab, shell repositioning) is rewritten to HWND_BOTTOM
+    // widget mode: pin the window directly ABOVE the desktop window and below every app.
+    // Any attempt to move it in the Z-order (taskbar click, alt-tab, shell repositioning,
+    // our own SendToBottom calls) is rewritten to that spot. Not HWND_BOTTOM: that is
+    // below the desktop window too, where Win+D or a mode switch could leave it invisible.
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == NativeMethods.WM_WINDOWPOSCHANGING && isClickThrough && !allowRaise && m.LParam != IntPtr.Zero)
+        if (m.Msg == NativeMethods.WM_WINDOWPOSCHANGING && isClickThrough && !attachedToDesktop && m.LParam != IntPtr.Zero)
         {
             var wp = Marshal.PtrToStructure<NativeMethods.WINDOWPOS>(m.LParam);
-            wp.hwndInsertAfter = NativeMethods.HWND_BOTTOM;
-            wp.flags &= ~NativeMethods.SWP_NOZORDER;
+            var (insertAfter, alreadyThere) = PinTarget();
+            if (alreadyThere)
+            {
+                wp.flags |= NativeMethods.SWP_NOZORDER;
+            }
+            else
+            {
+                wp.hwndInsertAfter = insertAfter;
+                wp.flags &= ~NativeMethods.SWP_NOZORDER;
+            }
             Marshal.StructureToPtr(wp, m.LParam, false);
         }
 
@@ -734,7 +738,6 @@ public class MainForm : Form
     {
         if (settings.BehindDesktopIcons == behind)
             return;
-        raisedAboveDesktop = false;
         settings.BehindDesktopIcons = behind;
         if (isClickThrough)
         {
@@ -807,6 +810,20 @@ public class MainForm : Form
                 hoverHideDeadline = null;
             }
             return;
+        }
+
+        // ~3x a second: Win+D raises the desktop window over us without any event we'd see
+        // (no foreground change when the desktop already had focus). Put us back on top of
+        // it, unless the user wants Show Desktop to hide the widget like any other window.
+        if (!attachedToDesktop && ++desktopCheckTick >= 3)
+        {
+            desktopCheckTick = 0;
+            if (!IsAboveDesktop()
+                && (settings.StayOnShowDesktop || !NativeMethods.IsDesktopWindow(NativeMethods.GetForegroundWindow())))
+            {
+                NativeMethods.SendToBottom(Handle);  // rewritten by WndProc to just above the desktop
+            }
+            KeepTitleBarOnTop();
         }
 
         // ~every 1s, make sure we're still behind the icons (the shell can orphan us)
@@ -986,8 +1003,6 @@ public class MainForm : Form
         if (settings.StayOnShowDesktop == stay)
             return;
         settings.StayOnShowDesktop = stay;
-        if (!stay && raisedAboveDesktop)
-            LowerToBottom();
         OptionChanged();
     }
 
@@ -1068,54 +1083,55 @@ public class MainForm : Form
             AttachToDesktop();
     }
 
-    // ---------------- Show Desktop ----------------
+    // ---------------- staying above the desktop ----------------
 
-    // Win+D (and a desktop click) bring the shell's desktop window forward. Widget mode is
-    // pinned to the bottom, so it would vanish under it; when that's not wanted, lift the
-    // widget to just above the desktop window — still beneath every app window — and pin it
-    // back to the bottom as soon as an app takes the foreground again.
-    private void OnForegroundChanged(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    /// <summary>
+    /// Where widget mode belongs in the Z-order: directly above the shell's desktop window.
+    /// Returns the window to insert after (the one currently right above the desktop), or
+    /// alreadyThere when that's us. Without a desktop window, the plain bottom.
+    /// </summary>
+    private (IntPtr InsertAfter, bool AlreadyThere) PinTarget()
     {
-        if (!isClickThrough || attachedToDesktop || hwnd == IntPtr.Zero)
-            return;  // behind-icons mode lives inside the desktop already
-        if (NativeMethods.IsDesktopWindow(hwnd))
-        {
-            if (settings.StayOnShowDesktop)
-                RaiseAboveDesktop(hwnd);
-        }
-        else if (raisedAboveDesktop)
-        {
-            LowerToBottom();
-        }
-    }
-
-    private void RaiseAboveDesktop(IntPtr desktop)
-    {
-        if (NativeMethods.IsIconic(Handle))
-            NativeMethods.ShowWindow(Handle, NativeMethods.SW_SHOWNOACTIVATE);
+        var desktop = NativeMethods.FindWindow("Progman", null);
+        if (desktop == IntPtr.Zero)
+            return (NativeMethods.HWND_BOTTOM, false);
         var above = NativeMethods.GetWindow(desktop, NativeMethods.GW_HWNDPREV);
         if (above == Handle)
-            return;  // already directly above it
-        allowRaise = true;
-        try
-        {
-            // inserting "after" the window above the desktop places us right on top of it
-            NativeMethods.SetWindowPos(Handle, above == IntPtr.Zero ? NativeMethods.HWND_TOP : above,
-                0, 0, 0, 0, NativeMethods.SWP_NOSIZE_NOMOVE_NOACTIVATE);
-        }
-        finally
-        {
-            allowRaise = false;
-        }
-        raisedAboveDesktop = true;
-        titleBar.Reposition();
+            return (IntPtr.Zero, true);
+        // "insert after X" places us right below X, i.e. directly on top of the desktop
+        return (above == IntPtr.Zero ? NativeMethods.HWND_TOP : above, false);
     }
 
-    private void LowerToBottom()
+    /// <summary>
+    /// Re-placing the window with an explicit insert-after position can leave it ABOVE its own
+    /// (owned) title bar, hiding the bar behind the calendar. Put the bar back directly on top.
+    /// </summary>
+    private void KeepTitleBarOnTop()
     {
-        raisedAboveDesktop = false;
-        if (isClickThrough && !attachedToDesktop)
-            NativeMethods.SendToBottom(Handle);
+        if (!titleBar.Visible || !titleBar.IsHandleCreated)
+            return;
+        var above = NativeMethods.GetWindow(Handle, NativeMethods.GW_HWNDPREV);
+        if (above == titleBar.Handle)
+            return;
+        // inserting the bar "after" the window currently above us puts it right on top of us
+        NativeMethods.SetWindowPos(titleBar.Handle, above == IntPtr.Zero ? NativeMethods.HWND_TOP : above,
+            0, 0, 0, 0, NativeMethods.SWP_NOSIZE_NOMOVE_NOACTIVATE);
+    }
+
+    /// <summary>True when our window is somewhere above the desktop window in the Z-order.</summary>
+    private bool IsAboveDesktop()
+    {
+        var desktop = NativeMethods.FindWindow("Progman", null);
+        if (desktop == IntPtr.Zero)
+            return true;  // nothing to be hidden by
+        var h = Handle;
+        for (int i = 0; i < 1000 && h != IntPtr.Zero; i++)
+        {
+            h = NativeMethods.GetWindow(h, NativeMethods.GW_HWNDNEXT);
+            if (h == desktop)
+                return true;
+        }
+        return false;
     }
 
     public void ShowSettings()
@@ -1143,8 +1159,6 @@ public class MainForm : Form
             SaveBounds();
         settings.Save();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-        if (foregroundHook != IntPtr.Zero)
-            NativeMethods.UnhookWinEvent(foregroundHook);
         tray.Visible = false;
         tray.Dispose();
         TrayDateIcon.Free(dateIcon);
