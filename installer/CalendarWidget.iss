@@ -157,9 +157,11 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   // user data (settings + Google session in the WebView2 profile) lives in
-  // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall
+  // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall.
+  // Suppressible: a silent uninstall (/SUPPRESSMSGBOXES, e.g. IT tools or winget) must not
+  // wait on a question nobody sees; it takes the safe answer and keeps the data.
   if CurUninstallStep = usPostUninstall then
-    if MsgBox('Also remove saved settings and the Google sign-in data?',
-        mbConfirmation, MB_YESNO) = IDYES then
+    if SuppressibleMsgBox('Also remove saved settings and the Google sign-in data?',
+        mbConfirmation, MB_YESNO, IDNO) = IDYES then
       DelTree(ExpandConstant('{localappdata}\CalendarWidget'), True, True, True);
 end;
