@@ -44,6 +44,18 @@ public class ToggleSwitch : Control
 
     public void Toggle() => Checked = !Checked;
 
+    // screen readers and UI automation: a check button that reports its state and toggles on its default action
+    protected override AccessibleObject CreateAccessibilityInstance() => new SwitchAccessibleObject(this);
+
+    private sealed class SwitchAccessibleObject(ToggleSwitch owner) : ControlAccessibleObject(owner)
+    {
+        public override AccessibleRole Role => AccessibleRole.CheckButton;
+        public override string DefaultAction => owner.Checked ? "Turn off" : "Turn on";
+        public override AccessibleStates State =>
+            base.State | AccessibleStates.Focusable | (owner.Checked ? AccessibleStates.Checked : AccessibleStates.None);
+        public override void DoDefaultAction() => owner.Toggle();
+    }
+
     protected override void OnClick(EventArgs e)
     {
         Focus();
