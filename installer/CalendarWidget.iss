@@ -6,7 +6,7 @@
 ; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.6.0"
+#define MyAppVersion "1.6.1"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
