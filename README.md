@@ -90,6 +90,12 @@ Transparency, live-wallpaper mode, edge shadows, the title bar, Win+D, the posit
 
 > Works on Windows 11 and Windows 10. Free forever. See what changed in each version in the [release notes](https://github.com/mkazemie/dayvu/releases).
 
+## 🔒 Your data
+
+- **Your calendar stays between your PC and Google.** Dayvu shows the real calendar.google.com in its own window; your events never pass through any other server, and your sign-in stays in the app's private browser profile on your PC.
+- **Anonymous usage statistics, which you can switch off.** Once a day the app sends a random install ID, the app and Windows version, your region setting, how Dayvu is set up, and the type of any error, to Dayvu's own server (`t.dayvu.app`). Never calendar content or account details; IP addresses aren't stored. Untick it in the installer or switch it off in Settings (switching off sends one last anonymous "off" signal, then nothing). Exactly what's sent: [`Telemetry.cs`](CalendarWidget/Telemetry.cs); what's stored: [`server/telemetry`](server/telemetry).
+- **For IT admins:** registry policy `HKLM\Software\Policies\Dayvu`, DWORD `DisableTelemetry` = `1` turns statistics off on every PC (nothing is sent at all), and Windows' own diagnostic-data policy at 0 ("Security") is honoured too. `DisableUpdateCheck` = `1` stops the daily update check. Silent install without statistics: `DayvuSetup-X.Y.Z.exe /VERYSILENT /MERGETASKS="!usagestats"`.
+
 ## ❤️ Support the project
 
 Calendar Widget is free and always will be. If it earns a permanent spot on your desktop, you can fuel its development:

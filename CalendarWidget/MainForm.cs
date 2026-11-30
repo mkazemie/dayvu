@@ -45,6 +45,7 @@ public class MainForm : Form
     private UpdateChecker.Release? availableUpdate;
     private readonly System.Windows.Forms.Timer displaySettle = new() { Interval = 1500 };  // snap-back after monitors settle
     private readonly System.Windows.Forms.Timer dateTimer = new() { Interval = 60_000 };    // tray date icon rollover
+    private readonly System.Windows.Forms.Timer pingTimer = new() { Interval = 120_000 };   // statistics: 2 min after start, then hourly
     private Icon? dateIcon;
     private int desktopCheckTick;     // throttle for the "still above the desktop?" check
     private bool inSizeMove;          // the user is dragging or resizing: never move the window under them
@@ -89,7 +90,17 @@ public class MainForm : Form
         hoverPoll.Start();
 
         updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
-        updateTimer.Start();
+        if (!Telemetry.UpdateCheckDisabledByPolicy)
+            updateTimer.Start();
+
+        // anonymous usage statistics: at most one ping per day (Telemetry.cs lists what is sent)
+        Telemetry.Init(settings);
+        pingTimer.Tick += async (_, _) =>
+        {
+            pingTimer.Interval = 3_600_000;
+            await Telemetry.PingIfDueAsync(TelemetrySnapshotAsync);
+        };
+        pingTimer.Start();
 
         displaySettle.Tick += (_, _) => { displaySettle.Stop(); EnsureOnScreen(); };
         dateTimer.Tick += (_, _) => UpdateTrayIcon();
@@ -267,6 +278,7 @@ public class MainForm : Form
             webView.CoreWebView2.WebMessageReceived += OnWebMessage;
             await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(ThemeProbeScript);
             webView.CoreWebView2.DOMContentLoaded += (_, _) => ApplyEdgeShadows();
+            webView.CoreWebView2.ProcessFailed += (_, e) => Telemetry.ReportError("WebView2.ProcessFailed", e.ProcessFailedKind.ToString());
             webView.CoreWebView2.Navigate(CalendarUrl);
 
             // WebView2's child windows didn't exist during the startup toggle; cover them now
@@ -277,6 +289,7 @@ public class MainForm : Form
         }
         catch (Exception ex)
         {
+            Telemetry.ReportError(ex.GetType().Name, "MainForm.InitializeWebView", wait: true);
             MessageBox.Show("Failed to start the embedded browser (WebView2 runtime missing?):\n\n" + ex.Message,
                 "Dayvu", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Application.Exit();
@@ -872,6 +885,15 @@ public class MainForm : Form
     }
 
     // ---------------- Google account ----------------
+
+    /// <summary>How Dayvu is set up right now, for the daily anonymous statistics ping.</summary>
+    private async Task<Telemetry.Snapshot> TelemetrySnapshotAsync()
+    {
+        string mode = !isClickThrough ? "interactive" : settings.BehindDesktopIcons ? "wallpaper" : "widget";
+        int scale = (int)Math.Round(NativeMethods.MonitorDpi(Handle) * 100 / 96.0);
+        return new Telemetry.Snapshot(mode, settings.TransparencyPercent, settings.ShowTitleBar, Screen.AllScreens.Length,
+            scale, SettingsForm.IsStartupEnabled(), await IsSignedInAsync(), theme.IsDark);
+    }
 
     /// <summary>Signed-in check: Google's session cookies exist in the widget's profile.</summary>
     public async Task<bool> IsSignedInAsync()

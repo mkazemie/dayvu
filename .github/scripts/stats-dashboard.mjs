@@ -117,6 +117,19 @@ async function goatcounter() {
   return result;
 }
 
+// the app's own anonymous usage statistics (Dayvu 1.6+), summarised by server/telemetry/public/stats.php
+async function appUsage() {
+  const token = process.env.TELEMETRY_TOKEN;
+  if (!token) return { error: 'The TELEMETRY_TOKEN secret is not set.' };
+  try {
+    const r = await fetch('https://t.dayvu.app/stats.php', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) return { error: `t.dayvu.app answered HTTP ${r.status}.` };
+    return await r.json();
+  } catch (e) {
+    return { error: 'Could not reach t.dayvu.app: ' + e.message };
+  }
+}
+
 function encrypt(data) {
   const key = pbkdf2Sync(password, KDF_SALT, KDF_ITERATIONS, 32, 'sha256');
   const iv = randomBytes(12);
@@ -143,6 +156,7 @@ const data = {
     paths: newestSnapshot(readCsv('paths.csv')),
   },
   goatcounter: await goatcounter(),
+  app: await appUsage(),
 };
 writeFileSync(OUTPUT, JSON.stringify(encrypt(data)) + '\n');
-console.log(`${OUTPUT} written; GoatCounter: ${data.goatcounter.error ? 'unavailable' : 'ok'}`);
+console.log(`${OUTPUT} written; GoatCounter: ${data.goatcounter.error ? 'unavailable' : 'ok'}; app: ${data.app.error || 'ok'}`);

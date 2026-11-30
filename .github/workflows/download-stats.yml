@@ -107,6 +107,7 @@ jobs:
           STATS_PASSWORD: ${{ secrets.STATS_PASSWORD }}
           GOATCOUNTER_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
           GOATCOUNTER_SITE: https://mkazemie.goatcounter.com
+          TELEMETRY_TOKEN: ${{ secrets.TELEMETRY_TOKEN }}  # reads the app's statistics summary (t.dayvu.app/stats.php)
         run: node "$RUNNER_TEMP/stats-dashboard.mjs"
 
       - name: Commit

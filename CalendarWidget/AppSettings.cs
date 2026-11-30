@@ -51,6 +51,19 @@ public class AppSettings
     // the tray icon shows today's day of the month instead of the app icon
     public bool TrayIconShowsDate { get; set; }
 
+    // anonymous usage statistics (see Telemetry.cs): on unless the user, the installer's
+    // checkbox or a company policy turned them off
+    public bool TelemetryEnabled { get; set; } = true;
+
+    // random ID made on this PC for the statistics; not tied to the user or the Google account
+    public string? InstallId { get; set; }
+
+    // local date (yyyy-MM-dd) of the last daily statistics ping
+    public string? LastPingDay { get; set; }
+
+    // the last installer run whose statistics checkbox was applied (its InstallStamp)
+    public string? InstallerStampSeen { get; set; }
+
     // newest version already announced in the tray, so each release is announced only once
     public string? NotifiedVersion { get; set; }
 

@@ -6,7 +6,7 @@
 ; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.5.0"
+#define MyAppVersion "1.6.0"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -37,6 +37,15 @@ SignedUninstaller=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; checked by default; IT can skip it with /MERGETASKS="!usagestats" or the DisableTelemetry policy
+Name: "usagestats"; Description: "Send anonymous usage statistics: app and Windows version, settings and errors, never your calendar. (Unchecking sends one last anonymous ""off"" signal, then nothing.)"; GroupDescription: "Privacy:"
+
+[Registry]
+; the app reads the checkbox from here (Telemetry.cs); a new InstallStamp per run so it's applied once
+Root: HKLM; Subkey: "Software\Dayvu"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Dayvu"; ValueType: dword; ValueName: "UsageStatistics"; ValueData: 1; Tasks: usagestats
+Root: HKLM; Subkey: "Software\Dayvu"; ValueType: dword; ValueName: "UsageStatistics"; ValueData: 0; Tasks: not usagestats
+Root: HKLM; Subkey: "Software\Dayvu"; ValueType: string; ValueName: "InstallStamp"; ValueData: "{code:InstallStamp}"
 
 [InstallDelete]
 ; shortcuts from before the rename (1.3.x and earlier were "Google Calendar Desktop Widget")
@@ -146,6 +155,11 @@ begin
   Sleep(800);
 end;
 
+function InstallStamp(Param: String): String;
+begin
+  Result := GetDateTimeString('yyyy-mm-dd hh:nn:ss', '-', ':');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopDayvu;
@@ -153,6 +167,8 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
 begin
   if CurUninstallStep = usUninstall then
     StopDayvu;
@@ -161,7 +177,14 @@ begin
   // Suppressible: a silent uninstall (/SUPPRESSMSGBOXES, e.g. IT tools or winget) must not
   // wait on a question nobody sees; it takes the safe answer and keeps the data.
   if CurUninstallStep = usPostUninstall then
+  begin
     if SuppressibleMsgBox('Also remove saved settings and the Google sign-in data?',
         mbConfirmation, MB_YESNO, IDNO) = IDYES then
       DelTree(ExpandConstant('{localappdata}\CalendarWidget'), True, True, True);
+    // optional feedback: only opens a short web page if the user says yes (the uninstaller itself
+    // sends nothing); silent uninstalls take the default answer, No
+    if SuppressibleMsgBox('Would you tell us why you uninstalled Dayvu? It opens a short, anonymous page in your browser.',
+        mbConfirmation, MB_YESNO, IDNO) = IDYES then
+      ShellExec('open', 'https://dayvu.app/bye/', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  end;
 end;

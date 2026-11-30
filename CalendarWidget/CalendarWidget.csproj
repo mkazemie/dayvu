@@ -9,7 +9,7 @@
     <RootNamespace>CalendarWidget</RootNamespace>
     <AssemblyName>CalendarWidget</AssemblyName>
     <!-- overridden by installer\build.ps1 from MyAppVersion in CalendarWidget.iss; drives the update check -->
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- Windows 8+ compatibility: layered child windows (transparency behind desktop icons) -->
