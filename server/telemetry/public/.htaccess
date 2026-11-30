@@ -1,0 +1,11 @@
+# HTTPS only, no directory listings, only the two endpoints are reachable
+Options -Indexes
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# keep the Authorization header for stats.php (some Apache/LiteSpeed setups drop it)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+DirectoryIndex index.html
+<FilesMatch "^(?!((event|stats)\.php|index\.html)$).+$">
+  Require all denied
+</FilesMatch>

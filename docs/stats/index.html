@@ -501,6 +501,77 @@
     card('gh-paths', 'Most viewed repo pages', asOf,
       body => gh.paths.length ? barList(body, gh.paths.map(r => ({ label: page(r.path), value: r.views_14d })), 'views') : 'No page data yet.',
       { head: ['Page', 'Views', 'Unique visitors'], rows: gh.paths.map(r => [page(r.path), r.views_14d, r.unique_visitors_14d]) });
+
+    /* ---- the app's own anonymous usage statistics (Dayvu 1.6+) ---- */
+    const app = data.app && !data.app.error ? data.app : null;
+    const appMissing = !data.app ? 'No app statistics yet: they start with Dayvu 1.6.'
+      : data.app.error ? 'App statistics unavailable: ' + data.app.error : null;
+    if (app) {
+      tile('Active installs', fmtNum(app.totals.active_7d), 'App used in the last 7 days');
+      tile('Monthly active installs', fmtNum(app.totals.active_30d), 'App used in the last 30 days');
+      tile('Statistics switched off', fmtNum(app.totals.optouts_ever), 'All time, one signal each');
+    }
+    const appDays = app ? app.daily.filter(d => inRange(d.day)) : [];
+    card('app-active', 'App: active and new installs per day', `Anonymous daily pings, last ${range} days`,
+      body => appMissing || (appDays.length ? lineChart(body, appDays.map(d => d.day), [
+          { name: 'Active installs', color: 'var(--series-1)', values: appDays.map(d => +d.active) },
+          { name: 'New installs', color: 'var(--series-2)', values: appDays.map(d => +d.new_installs) }], 'installs')
+        : 'No pings in this range yet.'),
+      appDays.length && { head: ['Day', 'Active', 'New', 'Switched off', 'Errors'],
+        rows: appDays.map(d => [fmtDay(d.day), +d.active, +d.new_installs, +d.optouts, +d.errors]).reverse() });
+
+    const ret = app ? app.retention : [];
+    const pct = (n, of) => n == null ? 'too early' : Math.round(n / of * 100) + '%';
+    const retReady = ret.filter(r => r.week1 != null);
+    card('app-retention', 'App: still used a week later', "Share of each week's new installs that were active 7–13 days after first use",
+      body => appMissing || (retReady.length
+        ? columnChart(body, retReady.map(r => ({ label: fmtDay(r.week_start), value: Math.round(r.week1 / r.size * 100),
+            title: `Week of ${fmtDay(r.week_start)} (${r.size} new installs)` })), '% still active')
+        : 'Needs two weeks of data.'),
+      ret.length && { head: ['First used (week of)', 'New installs', 'After a week', 'After a month'],
+        rows: ret.map(r => [fmtDay(r.week_start), +r.size, pct(r.week1, r.size), pct(r.month1, r.size)]).reverse() });
+
+    const setup = app ? app.setup_7d : {};
+    const names = {
+      mode: { widget: 'See-through widget', wallpaper: 'Behind the icons (wallpaper)', interactive: 'Interactive window' },
+      os: { 10: 'Windows 10', 11: 'Windows 11', other: 'Other Windows' },
+      signed_in: { 1: 'Signed in', 0: 'Not signed in' },
+      bar: { 1: 'Title bar shown', 0: 'Title bar hidden' },
+      autostart: { 1: 'Starts with Windows', 0: 'Started by hand' },
+      dark: { 1: 'Dark calendar', 0: 'Light calendar' },
+    };
+    const setupCard = (id, title, sub, key, labelFor = v => v) => {
+      const rows = Object.entries(setup[key] || {}).map(([v, n]) => ({ label: (names[key] && names[key][v]) || labelFor(v), value: +n }));
+      card(id, title, sub, body => appMissing || barList(body, rows, 'installs'),
+        rows.length && { head: ['Value', 'Installs'], rows: rows.map(r => [r.label, r.value]) });
+    };
+    const last7 = 'Active installs, last 7 days';
+    setupCard('app-mode', 'App: how people use it', last7, 'mode');
+    setupCard('app-signin', 'App: Google sign-in', last7 + '; installs stuck on "not signed in" point at sign-in trouble', 'signed_in');
+    setupCard('app-version', 'App: versions in use', last7, 'version');
+    setupCard('app-os', 'App: Windows version', last7, 'os');
+    setupCard('app-region', 'App: region setting', last7 + " (Windows' region, not location)", 'region', v => v === 'unknown' ? '(not set)' : v);
+    setupCard('app-transp', 'App: transparency', last7, 'transp', v => v + ' %');
+    setupCard('app-monitors', 'App: monitors', last7, 'mon', v => v + (v === '1' ? ' monitor' : ' monitors'));
+    setupCard('app-scale', 'App: display scale', last7, 'scale', v => v + ' %');
+    setupCard('app-bar', 'App: title bar in widget mode', last7, 'bar');
+    setupCard('app-autostart', 'App: start with Windows', last7, 'autostart');
+    setupCard('app-dark', 'App: calendar theme', last7, 'dark');
+
+    const errs = app ? app.errors_30d : [];
+    card('app-errors', 'App: errors', 'Last 30 days: error type, where in the app, version; ranked by installs affected',
+      body => appMissing || (errs.length ? barList(body, errs.map(e => ({ label: `${e.type} · ${e.where} · ${e.version || '?'}`, value: +e.installs })), 'installs affected', 10)
+        : 'No errors reported.'),
+      errs.length && { head: ['Error', 'Where', 'Version', 'Installs', 'Reports', 'Last seen'],
+        rows: errs.map(e => [e.type, e.where, e.version || '?', +e.installs, +e.reports, fmtDay(e.last_seen)]) });
+
+    const un = app ? app.uninstall : { reasons: [], notes: [] };
+    const why = { 'not-needed': "Didn't need it", bug: "Something didn't work", 'sign-in': "Couldn't sign in", look: "Didn't look right",
+      'in-the-way': 'Got in the way', 'missing-feature': 'Missing a feature', other: 'Something else' };
+    card('app-uninstall', 'Why people uninstalled', 'Reasons ticked in the uninstaller, last 90 days (one count per tick)',
+      body => appMissing || (un.reasons.length ? barList(body, un.reasons.map(r => ({ label: why[r.reason] || r.reason || '(no reason)', value: +r.n })), 'answers')
+        : 'No answers yet.'),
+      un.notes.length && { head: ['Day', 'Reason', 'Note'], rows: un.notes.map(n => [fmtDay(n.day), why[n.reason] || n.reason || '', n.note]) });
   }
 
   document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => {

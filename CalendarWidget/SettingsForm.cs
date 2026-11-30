@@ -75,6 +75,9 @@ public class SettingsForm : Form
     private readonly Label tAccount = Title("Google account");
     private readonly Label dAccount = Desc("Checking…");
     private readonly Button btnAccount;
+    private readonly Label tStats = Title("Anonymous usage statistics");
+    private readonly Label dStats = Desc("Once a day: app and Windows version, your settings and any errors. Never your calendar.");
+    private readonly ToggleSwitch swStats = new();
 
     // footer
     private readonly LinkLabel lnkAbout = new() { LinkBehavior = LinkBehavior.HoverUnderline };
@@ -151,6 +154,12 @@ public class SettingsForm : Form
 
         // ---- General ----
         Bind(swStartup, tStartup, dStartup, IsStartupEnabled(), SetStartup);
+        Bind(swStats, tStats, dStats, Telemetry.Enabled, Telemetry.SetEnabled);
+        if (Telemetry.DisabledByPolicy)
+        {
+            swStats.Enabled = false;  // the organisation decided; the switch only shows it
+            dStats.Text = "Turned off by your organization.";
+        }
         btnAccount = ActionButton("Sign in");  // refreshed from the real cookie state whenever the form is shown
         btnAccount.Click += OnAccountClick;
 
@@ -178,7 +187,7 @@ public class SettingsForm : Form
             tTitleBar, dTitleBar, swTitleBar, lblTip,
             hBehaviour, tBehind, dBehind, swBehind, tShowDesktop, dShowDesktop, swShowDesktop, tMove, dMove, swMove,
             hTray, tCorner, dCorner, swCorner, cmbCorner, tTrayDate, dTrayDate, swTrayDate,
-            hGeneral, tStartup, dStartup, swStartup, tAccount, dAccount, btnAccount,
+            hGeneral, tStartup, dStartup, swStartup, tStats, dStats, swStats, tAccount, dAccount, btnAccount,
             lnkAbout, btnDonate, btnExit]);
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -227,12 +236,12 @@ public class SettingsForm : Form
         }
         foreach (var h in new[] { hLook, hBehaviour, hTray, hGeneral })
             h.ForeColor = p.Fore;
-        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dStartup, dAccount })
+        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dStartup, dStats, dAccount })
             d.ForeColor = p.Muted;
         lblTip.ForeColor = p.Muted;
         valAlpha.ForeColor = valShadowLeft.ForeColor = valShadowRight.ForeColor = p.Accent;
 
-        foreach (var sw in new[] { swTitleBar, swBehind, swShowDesktop, swMove, swCorner, swTrayDate, swStartup })
+        foreach (var sw in new[] { swTitleBar, swBehind, swShowDesktop, swMove, swCorner, swTrayDate, swStartup, swStats })
         {
             sw.OnColor = p.Accent;
             sw.OnKnob = p.OnAccent;
@@ -324,7 +333,7 @@ public class SettingsForm : Form
             c.Font = body;
         foreach (var h in new[] { hLook, hBehaviour, hTray, hGeneral })
             h.Font = heading;
-        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dStartup, dAccount })
+        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dStartup, dStats, dAccount })
             d.Font = small;
         valShadowLeft.Font = valShadowRight.Font = lblTip.Font = lnkAbout.Font = small;
 
@@ -408,6 +417,7 @@ public class SettingsForm : Form
         leftY = Place(lblTip, leftX + S(2), leftY - S(14), colW) + S(22);
         leftY = Section(leftX, leftY, hGeneral,
             ry => SwitchRow(leftX, ry, tStartup, dStartup, swStartup, sw, sh),
+            ry => SwitchRow(leftX, ry, tStats, dStats, swStats, sw, sh),
             ry => SwitchRow(leftX, ry, tAccount, dAccount, btnAccount, bw, bh));
 
         int rightY = Section(rightX, y, hBehaviour,
@@ -587,7 +597,7 @@ public class SettingsForm : Form
 
     private static string SideValue(string side, int percent) => percent == 0 ? side + " off" : $"{side} {percent}%";
 
-    private static bool IsStartupEnabled()
+    internal static bool IsStartupEnabled()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         return key?.GetValue(RunValueName) is not null;

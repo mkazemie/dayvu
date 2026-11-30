@@ -9,7 +9,7 @@
 **Your Google Calendar, living on your desktop.**
 Transparent. Click-through. Always up to date. Never in the way.
 
-🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://github.com/mkazemie/dayvu/releases/download/v1.5.0/DayvuSetup-1.5.0.exe)**
+🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://github.com/mkazemie/dayvu/releases/download/v1.6.0/DayvuSetup-1.6.0.exe)**
 
 <img src="assets/hero.jpg" width="100%" alt="Dayvu on a Windows 11 desktop: Google Calendar's week view fills the whole screen as the wallpaper, with the desktop icons on top of it and a soft dark shadow behind them"/>
 
@@ -84,11 +84,17 @@ Transparency, live-wallpaper mode, edge shadows, the title bar, Win+D, the posit
 
 ## 📥 Get it
 
-1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.5.0/DayvuSetup-1.5.0.exe)** (about 50 MB, everything included) and run it.
+1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.6.0/DayvuSetup-1.6.0.exe)** (about 50 MB, everything included) and run it.
 2. **Sign in** to your Google account on first launch.
 3. Hit the **mouse button** in the title bar — your calendar fades into the desktop. Done.
 
 > Works on Windows 11 and Windows 10. Free forever. See what changed in each version in the [release notes](https://github.com/mkazemie/dayvu/releases).
+
+## 🔒 Your data
+
+- **Your calendar stays between your PC and Google.** Dayvu shows the real calendar.google.com in its own window; your events never pass through any other server, and your sign-in stays in the app's private browser profile on your PC.
+- **Anonymous usage statistics, which you can switch off.** Once a day the app sends a random install ID, the app and Windows version, your region setting, how Dayvu is set up, and the type of any error, to Dayvu's own server (`t.dayvu.app`). Never calendar content or account details; IP addresses aren't stored. Untick it in the installer or switch it off in Settings (switching off sends one last anonymous "off" signal, then nothing). Exactly what's sent: [`Telemetry.cs`](CalendarWidget/Telemetry.cs); what's stored: [`server/telemetry`](server/telemetry).
+- **For IT admins:** registry policy `HKLM\Software\Policies\Dayvu`, DWORD `DisableTelemetry` = `1` turns statistics off on every PC (nothing is sent at all), and Windows' own diagnostic-data policy at 0 ("Security") is honoured too. `DisableUpdateCheck` = `1` stops the daily update check. Silent install without statistics: `DayvuSetup-X.Y.Z.exe /VERYSILENT /MERGETASKS="!usagestats"`.
 
 ## ❤️ Support the project
 
