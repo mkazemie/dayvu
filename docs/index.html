@@ -212,7 +212,18 @@
   .co.on .co-ring { animation: ring 1.8s ease-out .2s infinite; }
   .co-label.on { opacity: 1; }
   @keyframes ring { 0% { opacity: .9; r: 9; } 100% { opacity: 0; r: 30; } }
-  @media (max-width: 560px) { .co-label { display: none; } }
+  /* phones: labels would be unreadable over the picture, so the dots carry their numbers and a list follows the picture */
+  .co-num { display: none; fill: #fff; font: 700 56px "Segoe UI", system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; opacity: 0; transition: opacity .3s; }
+  .co.on .co-num { opacity: 1; }
+  .co-legend { display: none; }
+  @media (max-width: 560px) {
+    .co-label, .co-line, .co-ring { display: none; }
+    .co-dot { r: 46px; stroke-width: 6; }
+    .co-num { display: inline; }
+    .co-legend { display: grid; gap: 7px; list-style: none; margin: 14px 2px 0; padding: 0; text-align: left; font-size: .88rem; color: var(--muted); }
+    .co-legend li { display: flex; gap: 9px; align-items: baseline; }
+    .co-legend li b { flex: none; display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%; background: var(--blue); color: #fff; font-size: .78rem; }
+  }
   .wipe .dark { clip-path: inset(0 0 0 100%); animation: wipe 9s ease-in-out infinite; }
   .wipe .bar { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; box-shadow: 0 0 12px rgba(0,0,0,.6); left: 100%; animation: bar 9s ease-in-out infinite; }
   @keyframes wipe { 0%, 15% { clip-path: inset(0 0 0 100%); } 40%, 62% { clip-path: inset(0 0 0 0); } 87%, 100% { clip-path: inset(0 0 0 100%); } }
@@ -457,7 +468,7 @@
       <a class="btn btn-blue" href="https://github.com/mkazemie/dayvu/releases/download/v1.6.1/DayvuSetup-1.6.1.exe" data-goatcounter-click="download-hero" data-goatcounter-title="Download (hero)">⬇&nbsp; Download free</a>
       <a class="btn btn-ghost" href="https://github.com/mkazemie/dayvu" data-goatcounter-click="github-hero" data-goatcounter-title="GitHub (hero)">View on GitHub</a>
     </div>
-    <p class="fineprint">Free &amp; open source · Windows 10 &amp; 11 · ~50&nbsp;MB installer · <strong id="dlCount">1,500+</strong> downloads</p>
+    <p class="fineprint">Free &amp; open source · Windows 10 &amp; 11 · ~50&nbsp;MB installer · <strong id="dlCount">1,700+</strong> downloads</p>
     <p class="smartnote">Quick note: Windows may say <b>"Windows protected your PC"</b>. Click <b>More info</b>, then <b>Run anyway</b>.</p>
   </div>
   <div class="wrap">
@@ -864,10 +875,14 @@
     piece.appendChild(svg);
     const items = list.map((c, i) => {
       const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'co');
-      const el = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); g.appendChild(e); };
+      const el = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); g.appendChild(e); return e; };
       el('line', { class: 'co-line', x1: c.x, y1: c.y, x2: c.lx, y2: c.ly });
       el('circle', { class: 'co-ring', cx: c.x, cy: c.y, r: 9 });
-      el('circle', { class: 'co-dot', cx: c.x, cy: c.y, r: 9 });
+      // phones draw big numbered dots: keep them clear of the picture's edges
+      const small = matchMedia('(max-width: 560px)').matches;
+      const dx = small ? Math.min(Math.max(c.x, 52), 1868) : c.x, dy = small ? Math.min(Math.max(c.y, 52), 1028) : c.y;
+      el('circle', { class: 'co-dot', cx: dx, cy: dy, r: 9 });
+      el('text', { class: 'co-num', x: dx, y: dy + 2 }).textContent = i + 1;  // shown on phones only
       svg.appendChild(g);
       const label = document.createElement('div');
       label.className = 'co-label' + (c.side === 'left' ? ' left' : ''); label.setAttribute('aria-hidden', 'true');
@@ -876,6 +891,16 @@
       label.append(n, document.createTextNode(c.text)); piece.appendChild(label);
       return { c, set(on) { g.classList.toggle('on', on); label.classList.toggle('on', on); } };
     });
+    // the same callouts as a numbered list under the picture (visible on phones only)
+    const legend = document.createElement('ol');
+    legend.className = 'co-legend'; legend.setAttribute('aria-hidden', 'true');
+    list.forEach((c, i) => {
+      const li = document.createElement('li'), n = document.createElement('b');
+      n.textContent = i + 1;
+      li.append(n, document.createTextNode(c.text));
+      legend.appendChild(li);
+    });
+    piece.after(legend);
     const video = piece.querySelector('video');
     if (video) {
       // follow the action; play only while on screen (and never with reduced motion: poster + controls instead)
@@ -897,7 +922,7 @@
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  /* ---- live download count from GitHub; the static "1,500+" stays if this fails ---- */
+  /* ---- live download count from GitHub; the static "1,700+" stays if this fails ---- */
   (async () => {
     try {
       const r = await fetch('https://api.github.com/repos/mkazemie/dayvu/releases?per_page=100');
