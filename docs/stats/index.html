@@ -568,7 +568,7 @@
     const un = app ? app.uninstall : { reasons: [], notes: [] };
     const why = { 'not-needed': "Didn't need it", bug: "Something didn't work", 'sign-in': "Couldn't sign in", look: "Didn't look right",
       'in-the-way': 'Got in the way', 'missing-feature': 'Missing a feature', other: 'Something else' };
-    card('app-uninstall', 'Why people uninstalled', 'Answers on dayvu.app/bye (offered by the uninstaller), last 90 days',
+    card('app-uninstall', 'Why people uninstalled', 'Reasons ticked in the uninstaller, last 90 days (one count per tick)',
       body => appMissing || (un.reasons.length ? barList(body, un.reasons.map(r => ({ label: why[r.reason] || r.reason || '(no reason)', value: +r.n })), 'answers')
         : 'No answers yet.'),
       un.notes.length && { head: ['Day', 'Reason', 'Note'], rows: un.notes.map(n => [fmtDay(n.day), why[n.reason] || n.reason || '', n.note]) });

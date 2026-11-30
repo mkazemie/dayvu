@@ -166,12 +166,108 @@ begin
   Result := '';
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+// ---- optional "why are you uninstalling?" ticks, sent anonymously to t.dayvu.app ----
+// Only the ticked reason ids and the version are sent; nothing when nothing is ticked, when
+// the uninstall is silent, or when IT turned statistics off by policy.
+
+function TelemetryOffByPolicy: Boolean;
 var
-  Code: Integer;
+  V: Cardinal;
+begin
+  Result := (RegQueryDWordValue(HKLM, 'Software\Policies\Dayvu', 'DisableTelemetry', V) and (V <> 0))
+    or (RegQueryDWordValue(HKCU, 'Software\Policies\Dayvu', 'DisableTelemetry', V) and (V <> 0))
+    or (RegQueryDWordValue(HKLM, 'SOFTWARE\Policies\Microsoft\Windows\DataCollection', 'AllowTelemetry', V) and (V = 0));
+end;
+
+procedure SendUninstallReason(const Reason: String);
+var
+  Http: Variant;
+begin
+  try
+    Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
+    Http.SetTimeouts(5000, 5000, 5000, 5000);
+    Http.Open('POST', 'https://t.dayvu.app/event.php', False);
+    Http.SetRequestHeader('Content-Type', 'application/json');
+    Http.Send('{"e":"uninstall","reason":"' + Reason + '","v":"{#MyAppVersion}"}');
+  except
+    // offline or blocked: never hold up the uninstall
+  end;
+end;
+
+procedure AskWhyLeaving;
+var
+  Form: TSetupForm;
+  Info: TNewStaticText;
+  Boxes: array of TNewCheckBox;
+  SendBtn, SkipBtn: TNewButton;
+  Ids, Texts: array of String;
+  I, Y: Integer;
+begin
+  Ids := ['not-needed', 'bug', 'sign-in', 'look', 'in-the-way', 'missing-feature', 'other'];
+  Texts := ['I didn''t need it after all', 'Something didn''t work', 'I couldn''t sign in to Google',
+    'It didn''t look right on my desktop', 'It got in my way', 'A feature I need is missing', 'Something else'];
+  // the height is set below, once the rows are laid out
+  Form := CreateCustomForm(ScaleX(400), ScaleY(300), False, True);
+  try
+    Form.Caption := 'Uninstall Dayvu';
+    Info := TNewStaticText.Create(Form);
+    Info.Parent := Form;
+    Info.Left := ScaleX(18);
+    Info.Top := ScaleY(16);
+    Info.Width := ScaleX(364);
+    Info.WordWrap := True;
+    Info.Caption := 'Why are you uninstalling Dayvu? Tick any that apply. It''s optional and anonymous: only your ticks are sent.';
+    Y := Info.Top + Info.Height + ScaleY(14);
+    SetArrayLength(Boxes, GetArrayLength(Ids));
+    for I := 0 to GetArrayLength(Ids) - 1 do
+    begin
+      Boxes[I] := TNewCheckBox.Create(Form);
+      Boxes[I].Parent := Form;
+      Boxes[I].Left := ScaleX(18);
+      Boxes[I].Top := Y;
+      Boxes[I].Width := ScaleX(364);
+      Boxes[I].Height := ScaleY(20);
+      Boxes[I].Caption := Texts[I];
+      Y := Y + ScaleY(24);
+    end;
+    SkipBtn := TNewButton.Create(Form);
+    SkipBtn.Parent := Form;
+    SkipBtn.Caption := 'Skip';
+    SkipBtn.Width := ScaleX(90);
+    SkipBtn.Height := ScaleY(26);
+    SkipBtn.Left := Form.ClientWidth - ScaleX(18) - SkipBtn.Width;
+    SkipBtn.Top := Y + ScaleY(12);
+    SkipBtn.ModalResult := mrCancel;
+    SkipBtn.Cancel := True;
+    SendBtn := TNewButton.Create(Form);
+    SendBtn.Parent := Form;
+    SendBtn.Caption := 'Send';
+    SendBtn.Width := ScaleX(90);
+    SendBtn.Height := ScaleY(26);
+    SendBtn.Left := SkipBtn.Left - ScaleX(10) - SendBtn.Width;
+    SendBtn.Top := SkipBtn.Top;
+    SendBtn.ModalResult := mrOk;
+    SendBtn.Default := True;
+    Form.ClientHeight := SkipBtn.Top + SkipBtn.Height + ScaleY(16);
+    Form.FlipAndCenterIfNeeded(False, nil, False);
+    if Form.ShowModal = mrOk then
+      for I := 0 to GetArrayLength(Ids) - 1 do
+        if Boxes[I].Checked then
+          SendUninstallReason(Ids[I]);
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
+  begin
+    // asked after the "are you sure?" confirmation, so a cancelled uninstall sends nothing
+    if not UninstallSilent and not TelemetryOffByPolicy then
+      AskWhyLeaving;
     StopDayvu;
+  end;
   // user data (settings + Google session in the WebView2 profile) lives in
   // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall.
   // Suppressible: a silent uninstall (/SUPPRESSMSGBOXES, e.g. IT tools or winget) must not
@@ -181,10 +277,5 @@ begin
     if SuppressibleMsgBox('Also remove saved settings and the Google sign-in data?',
         mbConfirmation, MB_YESNO, IDNO) = IDYES then
       DelTree(ExpandConstant('{localappdata}\CalendarWidget'), True, True, True);
-    // optional feedback: only opens a short web page if the user says yes (the uninstaller itself
-    // sends nothing); silent uninstalls take the default answer, No
-    if SuppressibleMsgBox('Would you tell us why you uninstalled Dayvu? It opens a short, anonymous page in your browser.',
-        mbConfirmation, MB_YESNO, IDNO) = IDYES then
-      ShellExec('open', 'https://dayvu.app/bye/', '', '', SW_SHOWNORMAL, ewNoWait, Code);
   end;
 end;

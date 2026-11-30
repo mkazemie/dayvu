@@ -1,6 +1,6 @@
 <?php
 // Dayvu: receives anonymous usage statistics. Copyright (C) 2026 Mahdi Kazemiesfahani. AGPL-3.0-or-later.
-// Accepts only the fields listed in CalendarWidget/Telemetry.cs (and the uninstall page), each strictly
+// Accepts only the fields listed in CalendarWidget/Telemetry.cs (and the uninstaller's reason ticks), each strictly
 // validated; anything else is dropped. Stores no IP address.
 declare(strict_types=1);
 
