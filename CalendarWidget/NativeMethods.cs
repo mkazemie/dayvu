@@ -154,6 +154,9 @@ internal static class NativeMethods
     public static extern bool IsWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     public static extern bool ScreenToClient(IntPtr hWnd, ref Point point);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -214,20 +217,28 @@ internal static class NativeMethods
         // explorer creates the WorkerW asynchronously after the message; poll briefly
         for (int attempt = 0; attempt < 20; attempt++)
         {
+            // only a VISIBLE WorkerW will do: explorer hides (doesn't destroy) WorkerWs at times,
+            // and a widget parented into a hidden one is invisible ("fades away" bug, 1.6.1)
             IntPtr workerW = IntPtr.Zero;
             EnumWindows((top, _) =>
             {
                 if (FindWindowExW(top, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
                 {
                     IntPtr sibling = FindWindowExW(IntPtr.Zero, top, "WorkerW", null);
-                    if (sibling != IntPtr.Zero)
+                    if (sibling != IntPtr.Zero && IsWindowVisible(sibling))
                         workerW = sibling;
                 }
                 return true;
             }, IntPtr.Zero);
 
-            if (workerW == IntPtr.Zero)
-                workerW = FindWindowExW(progman, IntPtr.Zero, "WorkerW", null);  // Win11 24H2 layout
+            // Win11 24H2 layout: the WorkerW is a child of Progman (there can be more than one)
+            for (IntPtr w = FindWindowExW(progman, IntPtr.Zero, "WorkerW", null);
+                 workerW == IntPtr.Zero && w != IntPtr.Zero;
+                 w = FindWindowExW(progman, w, "WorkerW", null))
+            {
+                if (IsWindowVisible(w))
+                    workerW = w;
+            }
             if (workerW != IntPtr.Zero)
                 return workerW;
             Thread.Sleep(50);

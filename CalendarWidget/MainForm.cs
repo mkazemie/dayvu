@@ -37,6 +37,7 @@ public class MainForm : Form
     private int attachCheckTick;          // throttle for the behind-icons re-attach watchdog
     private bool attachedToDesktop;       // reparented into WorkerW (behind the desktop icons)
     private IntPtr attachedWorkerW;       // the specific WorkerW we parented into; its destruction = orphaned
+    private DateTime nextAttachTry;       // after a failed attach, when the watchdog may try again
     private Rectangle boundsBeforeAttach; // screen bounds to restore on detach (child coords are parent-relative)
     private bool maximizedBeforeAttach;   // attached windows are always Normal; re-maximize on detach
     private Rectangle normalBoundsBeforeAttach;  // the pre-maximize rect to give back to RestoreBounds
@@ -733,18 +734,32 @@ public class MainForm : Form
     {
         if (!settings.BehindDesktopIcons || !isClickThrough)
             return;
-        if (attachedToDesktop && NativeMethods.IsWindow(attachedWorkerW))
-            return;  // the WorkerW we're parented into is still alive — nothing to do
+        // alive AND visible: explorer sometimes hides a WorkerW instead of destroying it, which
+        // made the widget fade away for good (the old check only asked whether it existed)
+        if (attachedToDesktop && NativeMethods.IsWindow(attachedWorkerW) && NativeMethods.IsWindowVisible(attachedWorkerW))
+            return;
+
+        if (!attachedToDesktop && DateTime.Now < nextAttachTry)
+            return;  // no usable WorkerW last time: don't stall the UI thread re-polling every second
 
         if (attachedToDesktop)
         {
-            // our WorkerW was destroyed: return to a valid top-level state at known-good bounds
+            bool hidden = NativeMethods.IsWindow(attachedWorkerW);
+            Telemetry.ReportError("Recovered", hidden ? "WorkerW hidden" : "WorkerW destroyed");
+            // our WorkerW was destroyed or hidden: return to a valid top-level state at known-good bounds
             NativeMethods.SetParent(Handle, IntPtr.Zero);
             attachedToDesktop = false;
             attachedWorkerW = IntPtr.Zero;
             Bounds = boundsBeforeAttach;
         }
         AttachToDesktop();
+        if (!attachedToDesktop)
+        {
+            // explorer has no visible WorkerW right now: stay a normal, visible window pinned to
+            // the bottom, and try again in a while
+            nextAttachTry = DateTime.Now.AddSeconds(10);
+            NativeMethods.SendToBottom(Handle);
+        }
     }
 
     public void SetBehindDesktopIcons(bool behind)
