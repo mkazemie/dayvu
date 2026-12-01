@@ -293,20 +293,35 @@
     background: linear-gradient(135deg, #1a2a6c, #2d1e5f 55%, #0f3057); user-select: none; -webkit-user-select: none; }
   .demo-desktop::before { content: ""; position: absolute; width: 360px; height: 360px; left: -80px; top: -60px; border-radius: 50%;
     background: radial-gradient(closest-side, rgba(79,172,254,.25), transparent); }
-  .demo-icon { position: absolute; left: 18px; width: 76px; text-align: center; color: rgba(255,255,255,.85); background: none; border: 0;
-    font-size: .76rem; padding: 8px 4px; border-radius: 10px; cursor: pointer; transition: background .15s; z-index: 1; }
-  .demo-icon span { display: block; font-size: 1.9rem; line-height: 1.3; }
+  /* the desktop's icon column: under the calendar in widget mode, on top of it in live-wallpaper mode */
+  .demo-icons { position: absolute; left: 8px; top: 8px; z-index: 1; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+  .demo-icon { width: 76px; text-align: center; color: rgba(255,255,255,.85); background: none; border: 0; pointer-events: auto;
+    font-size: .74rem; line-height: 1.2; padding: 6px 2px; border-radius: 6px; cursor: pointer; transition: background .15s; }
+  .demo-icon span { display: block; font-size: 1.8rem; line-height: 1.3; }
   .demo-icon:hover { background: rgba(255,255,255,.14); }
-  .demo-desktop.behind .demo-icon { z-index: 6; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
+  .demo-desktop.behind .demo-icons { z-index: 6; }
+  .demo-desktop.behind .demo-icon { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
+  /* a Windows 11 taskbar, so the calendar reads as the whole desktop background */
+  .demo-taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 3px;
+    background: rgba(30,32,42,.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,.09); color: #fff; }
+  .demo-taskbar .tb { width: 34px; height: 32px; display: grid; place-items: center; border-radius: 5px; font-size: 1.05rem; line-height: 1; transition: background .15s; }
+  .demo-taskbar .tb:hover { background: rgba(255,255,255,.1); }
+  .demo-taskbar .winlogo { width: 16px; height: 16px;
+    background: linear-gradient(#4cc2ff, #4cc2ff) 0 0 / 7px 7px no-repeat, linear-gradient(#4cc2ff, #4cc2ff) 100% 0 / 7px 7px no-repeat,
+                linear-gradient(#4cc2ff, #4cc2ff) 0 100% / 7px 7px no-repeat, linear-gradient(#4cc2ff, #4cc2ff) 100% 100% / 7px 7px no-repeat; }
+  .demo-taskbar .tray { position: absolute; right: 12px; top: 0; height: 100%; display: flex; align-items: center; gap: 10px; font-size: .66rem; }
+  .demo-taskbar .clock { text-align: right; line-height: 1.3; white-space: nowrap; }
 
   .demo-window { --w-chrome: #f8fafd; --w-chrome-fg: #3c4043; --w-accent: #1a73e8;
     --w-page: #f8fafd; --w-grid: #ffffff; --w-line: rgba(60,64,67,.14); --w-ink: #1f1f1f; --w-ink2: #5f6368;
-    position: absolute; top: 26px; right: 26px; bottom: 56px; left: 170px; display: flex; flex-direction: column;
+    position: absolute; top: 22px; right: 26px; bottom: 100px; left: 150px; display: flex; flex-direction: column;
     background: var(--w-chrome); padding: 0 5px 5px; border-radius: 10px; overflow: hidden; z-index: 2;
-    box-shadow: 0 24px 60px rgba(0,0,0,.5); transition: box-shadow .4s, opacity .25s, background .45s, padding .2s; }
+    box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    transition: box-shadow .4s, opacity .25s, background .45s, padding .2s, top .35s, right .35s, bottom .35s, left .35s, border-radius .35s; }
   .demo-window.chrome-dark { --w-chrome: #1f1f1f; --w-chrome-fg: #e8eaed; --w-accent: #8ab4f8; }
   .demo-window.page-dark { --w-page: #1f1f1f; --w-grid: #131314; --w-line: rgba(255,255,255,.09); --w-ink: #e3e3e3; --w-ink2: #c4c7c5; }
-  .widget .demo-window { box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 0; pointer-events: none; }
+  /* widget mode: the calendar is the whole desktop background, down to the taskbar */
+  .widget .demo-window { top: 0; right: 0; bottom: 40px; left: 0; border-radius: 0; box-shadow: none; padding: 0; pointer-events: none; }
   .demo-bar { height: 36px; flex: none; display: flex; align-items: center; gap: 9px; padding-left: 12px; color: var(--w-chrome-fg); font-size: .82rem; transition: color .45s; }
   .demo-logo { width: 15px; height: 15px; border-radius: 4px; flex: none; background: linear-gradient(#174ea6 0 34%, #fff 34%) padding-box, var(--blue); border: 3px solid var(--blue); border-width: 3px 2.5px 3.5px; }
   .demo-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -327,6 +342,9 @@
   .demo-head .today { border: 1px solid var(--w-ink2); border-radius: 12px; padding: 0 9px; font-size: .72rem; opacity: .8; }
   .demo-head .month { font-size: .9rem; }
   .demo-grid { flex: 1; position: relative; margin: 0 6px 6px; border-radius: 10px; background: var(--w-grid); display: flex; flex-direction: column; transition: background .45s; }
+  .demo-days, .demo-cells { margin-left: 46px; }
+  .demo-hours { position: absolute; left: -46px; width: 40px; top: 0; bottom: 0; font-size: .6rem; color: var(--w-ink2); text-align: right; }
+  .demo-hours span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
   .demo-days { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: .66rem; color: var(--w-ink2); padding: 6px 0 4px; letter-spacing: .04em; }
   .demo-days b { display: block; font-size: 1.05rem; font-weight: 500; color: var(--w-ink); letter-spacing: 0; }
   .demo-days .now { color: var(--blue); }
@@ -356,7 +374,7 @@
   .demo-shadow.l { left: 0; background: linear-gradient(to right, rgba(0,0,0,1), rgba(0,0,0,.905) 20%, rgba(0,0,0,.655) 40%, rgba(0,0,0,.345) 60%, rgba(0,0,0,.095) 80%, transparent); }
   .demo-shadow.r { right: 0; background: linear-gradient(to left, rgba(0,0,0,1), rgba(0,0,0,.905) 20%, rgba(0,0,0,.655) 40%, rgba(0,0,0,.345) 60%, rgba(0,0,0,.095) 80%, transparent); }
 
-  .demo-badge { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(32,33,36,.92); color: #e8eaed; font-size: .8rem;
+  .demo-badge { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); background: rgba(32,33,36,.92); color: #e8eaed; font-size: .8rem;
     padding: 7px 16px; border-radius: 16px; z-index: 7; text-align: center; width: max-content; max-width: calc(100% - 24px); }
   .demo-toast { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -10px); opacity: 0; pointer-events: none; z-index: 9; background: rgba(32,33,36,.95);
     border: 1px solid #3d4046; color: #e8eaed; font-size: .82rem; padding: 7px 14px; border-radius: 10px; transition: opacity .25s, transform .25s; white-space: nowrap; }
@@ -415,11 +433,14 @@
     .sub { font-size: 1.05rem; }
     section { padding-top: 72px; }
     .demo-desktop { height: 420px; }
-    .demo-icon { left: 6px; width: 62px; font-size: .68rem; }
-    .demo-icon span { font-size: 1.5rem; }
-    .demo-window { left: 84px; right: 10px; top: 14px; bottom: 74px; }
-    .demo-badge { font-size: .74rem; bottom: 10px; padding: 6px 12px; }
-    #demoUnder { left: 112px !important; }
+    .demo-icons { left: 4px; top: 4px; gap: 0; }
+    .demo-icon { width: 62px; font-size: .66rem; padding: 4px 2px; }
+    .demo-icon span { font-size: 1.45rem; }
+    .demo-window { left: 72px; right: 10px; top: 14px; bottom: 112px; }
+    .demo-badge { font-size: .74rem; bottom: 48px; padding: 6px 12px; }
+    .demo-days, .demo-cells { margin-left: 30px; }
+    .demo-hours { left: -30px; width: 26px; font-size: .5rem; }
+    .demo-taskbar .tb.opt, .demo-taskbar .tray svg { display: none; }
     .demo-head .today, .demo-head .hamb { display: none; }
     .demo-ev { font-size: .62rem; padding: 4px 5px; }
     .demo-ev small { display: none; }
@@ -610,9 +631,13 @@
     <p class="lead">Open an icon, then <b>press Win+D</b>: your windows hide, the calendar stays. Flip the mode, drag the sliders, hide the title bar, switch the calendar's theme, or <b>right-click the wallpaper</b>.</p>
     <div class="demo reveal">
       <div class="demo-desktop widget" id="demoDesktop">
-        <button class="demo-icon" style="top:22px" data-name="Projects"><span>📁</span>Projects</button>
-        <button class="demo-icon" style="top:108px" data-name="Photos"><span>🖼️</span>Photos</button>
-        <button class="demo-icon" id="demoUnder" style="top:194px; left:212px" data-name="Notes" title="I'm behind the calendar, and still reachable in widget mode"><span>📝</span>Notes</button>
+        <div class="demo-icons">
+          <button class="demo-icon" data-name="This PC"><span>🖥️</span>This PC</button>
+          <button class="demo-icon" data-name="Recycle Bin"><span>🗑️</span>Recycle Bin</button>
+          <button class="demo-icon" data-name="Projects"><span>📁</span>Projects</button>
+          <button class="demo-icon" data-name="Photos"><span>🖼️</span>Photos</button>
+          <button class="demo-icon" data-name="Notes"><span>📝</span>Notes</button>
+        </div>
         <div class="demo-window" id="demoWin">
           <div class="demo-bar">
             <span class="demo-logo"></span><span class="demo-title">Dayvu</span>
@@ -638,11 +663,24 @@
                 <div class="demo-ev" style="left:52%; top:60%; background:#f4511e">Lunch w/ Sara<br><small>12:30</small></div>
                 <div class="demo-ev" style="left:77%; top:14%; background:#8e24aa">Design review<br><small>9:30</small></div>
                 <div class="demo-now"></div>
+                <div class="demo-hours" aria-hidden="true"><span style="top:0">9 AM</span><span style="top:25%">10 AM</span><span style="top:50%">11 AM</span><span style="top:75%">12 PM</span></div>
               </div>
             </div>
             <div class="demo-shadow l" id="shadowL"></div>
             <div class="demo-shadow r" id="shadowR"></div>
           </div>
+        </div>
+        <div class="demo-taskbar" aria-hidden="true">
+          <span class="tb"><i class="winlogo"></i></span>
+          <span class="tb"><svg width="15" height="15" viewBox="0 0 15 15"><circle cx="6.2" cy="6.2" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.8 9.8l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+          <span class="tb">📁</span>
+          <span class="tb opt">✉️</span>
+          <span class="tb opt">🎵</span>
+          <span class="tray">
+            <svg width="15" height="12" viewBox="0 0 15 12"><path d="M1 4.2a9.3 9.3 0 0 1 13 0M3.3 6.7a6 6 0 0 1 8.4 0M5.5 9.1a2.9 2.9 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <svg width="14" height="12" viewBox="0 0 14 12"><path d="M1 4.2h2.4L6.6 1.5v9L3.4 7.8H1z" fill="currentColor"/><path d="M9 3.6a3.4 3.4 0 0 1 0 4.8M11 1.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            <span class="clock" id="demoClock">10:24 AM<br>11/30/2026</span>
+          </span>
         </div>
         <div class="demo-badge" id="demoBadge" aria-live="polite"></div>
         <div class="demo-toast" id="demoToast" role="status"></div>
@@ -670,7 +708,7 @@
         <div class="row">
           <div class="row-label"><span id="shadowLabel">Edge shadows</span></div>
           <div class="dual" id="dual" role="group" aria-labelledby="shadowLabel">
-            <input type="range" id="shL" min="0" max="100" value="14" aria-label="Left shadow width">
+            <input type="range" id="shL" min="0" max="100" value="22" aria-label="Left shadow width">
             <input type="range" id="shR" min="0" max="100" value="100" aria-label="Right shadow width">
           </div>
           <div class="dual-vals"><span id="valL">Left off</span><span id="valR">Right off</span></div>
@@ -965,7 +1003,7 @@
     $('valR').textContent = r ? 'Right ' + r + '%' : 'Right off';
     badge.textContent = !widget ? 'Interactive mode: a normal window. Edit, drag, plan.'
       : behind.checked ? 'Live-wallpaper mode: your icons sit on top of the calendar'
-      : 'Widget mode: click-through. Right-click the wallpaper, or click Notes through the calendar';
+      : 'Widget mode: clicks pass through to the desktop. Raise Transparency to see the icons under the calendar';
   }
   function changedLook() { if (!widget) preview = true; apply(); }
   function toggle() { widget = !widget; preview = false; hideMenu(); apply(); }
@@ -991,6 +1029,8 @@
   $('demoClose').addEventListener('click', e => { e.stopPropagation(); showToast('That would exit the widget (not in this demo)'); });
   /* desktop icons open a small app window on top of the calendar; Win+D hides them all, the calendar stays */
   const APPS = {
+    'This PC': 'Local Disk (C:)\n▰▰▰▰▱▱  212 GB free\nData (E:)\n▰▰▱▱▱▱  640 GB free',
+    'Recycle Bin': 'Old draft.docx\nScreenshot (14).png\nNotes copy.txt',
     Projects: 'Q1 roadmap.docx\nBudget 2027.xlsx\nCustomer workshop.pptx',
     Photos: '🏖️  🌲  🏔️  🌅\n🎉  🐕  🍰  🚲',
     Notes: 'Ideas for the Q1 roadmap\n– Customer workshop follow-ups\n– Book the team social',
@@ -1001,8 +1041,8 @@
       const n = desk.querySelectorAll('.demo-app').length;
       app = document.createElement('div');
       app.className = 'demo-app'; app.dataset.name = name;
-      app.style.left = Math.max(8, Math.min(130 + n * 34, desk.clientWidth - 240)) + 'px';  // stays inside on phones
-      app.style.top = (60 + n * 30) + 'px';
+      app.style.left = Math.max(8, Math.min(130 + (n % 5) * 34, desk.clientWidth - 240)) + 'px';  // stays inside on phones
+      app.style.top = (60 + (n % 5) * 30) + 'px';
       const bar = document.createElement('div'); bar.className = 't';
       const title = document.createElement('span'); title.textContent = name;
       const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Close ' + name);
@@ -1022,6 +1062,12 @@
     showToast(apps.length ? 'Win+D: your windows hide, the calendar stays' : 'Open an icon first, then press Win+D');
   });
   $('demoBar').addEventListener('change', apply);
+  /* the taskbar clock runs on the visitor's time */
+  function tick() {
+    const d = new Date();
+    $('demoClock').innerHTML = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '<br>' + d.toLocaleDateString('en-US');
+  }
+  tick(); setInterval(tick, 30000);
 
   /* the demo shows this week, with today highlighted (weekends show the coming week) */
   (function () {
@@ -1058,10 +1104,11 @@
   desk.addEventListener('contextmenu', e => {
     if (!widget && win.contains(e.target)) return;  // interactive mode: the calendar owns the mouse
     e.preventDefault();
+    if (e.target.closest('.demo-taskbar')) return;   // the desktop's menu belongs to the wallpaper, not the taskbar
     const r = desk.getBoundingClientRect();
     menu.style.display = 'block';
     menu.style.left = Math.max(8, Math.min(e.clientX - r.left, r.width - menu.offsetWidth - 8)) + 'px';
-    menu.style.top = Math.max(8, Math.min(e.clientY - r.top, r.height - menu.offsetHeight - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(e.clientY - r.top, r.height - menu.offsetHeight - 48)) + 'px';
   });
   function hideMenu() { menu.style.display = 'none'; }
   document.addEventListener('click', hideMenu);
