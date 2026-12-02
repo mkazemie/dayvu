@@ -1,0 +1,13 @@
+{
+  "_about": "Occasional news shown by the Dayvu app (1.7+). Read by CalendarWidget/News.cs, which holds the limits: nothing in an install's first 14 days, at most one message every 30 days, each message once. The first message whose conditions all hold is shown.",
+  "_fields": "id (unique, never reuse), title (max 60 chars), text (max 200), url (https://dayvu.app/... only). Optional conditions: minDays (days since first use), minVersion, maxVersion, from, until (yyyy-MM-dd), percent (share of installs, 1-100).",
+  "messages": [
+    {
+      "id": "test-2026-12-01",
+      "title": "Test message",
+      "text": "This is a test of Dayvu's news. It links to the support page.",
+      "url": "https://dayvu.app/support/?utm_source=app&utm_campaign=test-2026-12-01",
+      "until": "2026-12-03"
+    }
+  ]
+}

@@ -11,4 +11,10 @@
     <image:image><image:loc>https://dayvu.app/assets/theme.svg</image:loc></image:image>
     <image:image><image:loc>https://dayvu.app/assets/panel.svg</image:loc></image:image>
   </url>
+  <url>
+    <loc>https://dayvu.app/support/</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
 </urlset>
