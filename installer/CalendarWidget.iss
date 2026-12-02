@@ -36,9 +36,11 @@ SignTool=azsign
 SignedUninstaller=yes
 
 [Tasks]
+; checked by default; IT can skip it with /MERGETASKS="!usagestats" or the DisableTelemetry policy.
+; One calm line and no heading: a long explanation under "Privacy:" read like a warning (about
+; 4 in 10 installs unticked it). The details are in Settings and on the website.
+Name: "usagestats"; Description: "Help improve Dayvu with anonymous usage statistics"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-; checked by default; IT can skip it with /MERGETASKS="!usagestats" or the DisableTelemetry policy
-Name: "usagestats"; Description: "Send anonymous usage statistics: app and Windows version, settings and errors, never your calendar."; GroupDescription: "Privacy:"
 
 [Registry]
 ; the app reads the checkbox from here (Telemetry.cs); a new InstallStamp per run so it's applied once
@@ -166,8 +168,9 @@ begin
   Result := '';
 end;
 
-// ---- optional "why are you uninstalling?" ticks, sent anonymously to t.dayvu.app ----
-// Only the ticked reason ids and the version are sent; nothing when nothing is ticked, when
+// ---- optional "why are you leaving?" question, sent anonymously to t.dayvu.app ----
+// One record per uninstall: the ticked reason ids, the note if one was typed, roughly how long
+// Dayvu was on this PC, and the version. No ID. Nothing when nothing is ticked or typed, when
 // the uninstall is silent, or when IT turned statistics off by policy.
 
 function TelemetryOffByPolicy: Boolean;
@@ -179,16 +182,86 @@ begin
     or (RegQueryDWordValue(HKLM, 'SOFTWARE\Policies\Microsoft\Windows\DataCollection', 'AllowTelemetry', V) and (V = 0));
 end;
 
-procedure SendUninstallReason(const Reason: String);
+// typed text as a JSON string: quotes, backslashes, control and non-ASCII characters escaped
+function JsonText(const S: String): String;
+var
+  I, C: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    C := Ord(S[I]);
+    if (C < 32) or (C > 126) or (C = 34) or (C = 92) then
+      Result := Result + '\u' + Format('%.4x', [C])
+    else
+      Result := Result + S[I];
+  end;
+end;
+
+// days since a fixed point, for subtracting two dates
+function DayNumber(Y, M, D: Integer): Integer;
+var
+  A: Integer;
+begin
+  A := (14 - M) div 12;
+  Y := Y + 4800 - A;
+  M := M + 12 * A - 3;
+  Result := D + (153 * M + 2) div 5 + 365 * Y + Y div 4 - Y div 100 + Y div 400 - 32045;
+end;
+
+// roughly how long Dayvu was on this PC ('0' = same day, '1-6', '7-29', '30+'), from the
+// first-use day the app keeps in its settings; '' when unknown (installs from before 1.7)
+function UsedRange: String;
+var
+  Raw: AnsiString;
+  S, First, Today: String;
+  P, Days: Integer;
+begin
+  Result := '';
+  try
+    if not LoadStringFromFile(ExpandConstant('{localappdata}\CalendarWidget\settings.json'), Raw) then
+      Exit;
+    S := String(Raw);
+    P := Pos('"FirstSeenDay"', S);
+    if P = 0 then
+      Exit;
+    S := Copy(S, P + Length('"FirstSeenDay"'), 20);
+    P := Pos('"', S);
+    if P = 0 then
+      Exit;
+    First := Copy(S, P + 1, 10);   // yyyy-MM-dd
+    Today := GetDateTimeString('yyyy/mm/dd', '-', ':');
+    Days := DayNumber(StrToInt(Copy(Today, 1, 4)), StrToInt(Copy(Today, 6, 2)), StrToInt(Copy(Today, 9, 2)))
+          - DayNumber(StrToInt(Copy(First, 1, 4)), StrToInt(Copy(First, 6, 2)), StrToInt(Copy(First, 9, 2)));
+    if Days <= 0 then Result := '0'
+    else if Days < 7 then Result := '1-6'
+    else if Days < 30 then Result := '7-29'
+    else Result := '30+';
+  except
+    Result := '';
+  end;
+end;
+
+procedure SendUninstallFeedback(const Reasons, Note: String);
 var
   Http: Variant;
+  Body, Used: String;
 begin
   try
+    Body := '{"e":"uninstall","v":"{#MyAppVersion}"';
+    if Reasons <> '' then
+      Body := Body + ',"reason":"' + Reasons + '"';
+    Used := UsedRange;
+    if Used <> '' then
+      Body := Body + ',"used":"' + Used + '"';
+    if Note <> '' then
+      Body := Body + ',"note":"' + JsonText(Note) + '"';
+    Body := Body + '}';
     Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
     Http.SetTimeouts(5000, 5000, 5000, 5000);
     Http.Open('POST', 'https://t.dayvu.app/event.php', False);
     Http.SetRequestHeader('Content-Type', 'application/json');
-    Http.Send('{"e":"uninstall","reason":"' + Reason + '","v":"{#MyAppVersion}"}');
+    Http.Send(Body);
   except
     // offline or blocked: never hold up the uninstall
   end;
@@ -199,13 +272,18 @@ var
   Form: TSetupForm;
   Info: TNewStaticText;
   Boxes: array of TNewCheckBox;
+  NoteLabel: TNewStaticText;
+  NoteEdit: TNewEdit;
   SendBtn, SkipBtn: TNewButton;
   Ids, Texts: array of String;
+  Reasons: String;
   I, Y: Integer;
 begin
-  Ids := ['not-needed', 'bug', 'sign-in', 'look', 'in-the-way', 'missing-feature', 'other'];
-  Texts := ['I didn''t need it after all', 'Something didn''t work', 'I couldn''t sign in to Google',
-    'It didn''t look right on my desktop', 'It got in my way', 'A feature I need is missing', 'Something else'];
+  // specific answers, each one something that can be acted on; the text line replaces "Something else"
+  Ids := ['trying', 'other-calendar', 'sign-in', 'bug', 'look', 'in-the-way', 'slow', 'missing-feature', 'reinstall'];
+  Texts := ['I was just trying it', 'I use another calendar (Outlook, Apple...)', 'I couldn''t sign in to Google',
+    'Something didn''t work', 'It didn''t look right on my desktop', 'It got in my way', 'It slowed my PC down',
+    'A feature I need is missing', 'I''m reinstalling it'];
   // the height is set below, once the rows are laid out
   Form := CreateCustomForm(ScaleX(400), ScaleY(300), False, True);
   try
@@ -216,7 +294,7 @@ begin
     Info.Top := ScaleY(16);
     Info.Width := ScaleX(364);
     Info.WordWrap := True;
-    Info.Caption := 'Why are you uninstalling Dayvu? Tick any that apply. It''s optional and anonymous: only your ticks are sent.';
+    Info.Caption := 'Why are you leaving? Optional and anonymous.';
     Y := Info.Top + Info.Height + ScaleY(14);
     SetArrayLength(Boxes, GetArrayLength(Ids));
     for I := 0 to GetArrayLength(Ids) - 1 do
@@ -230,6 +308,18 @@ begin
       Boxes[I].Caption := Texts[I];
       Y := Y + ScaleY(24);
     end;
+    NoteLabel := TNewStaticText.Create(Form);
+    NoteLabel.Parent := Form;
+    NoteLabel.Left := ScaleX(18);
+    NoteLabel.Top := Y + ScaleY(8);
+    NoteLabel.Caption := 'Anything to add?';
+    NoteEdit := TNewEdit.Create(Form);
+    NoteEdit.Parent := Form;
+    NoteEdit.Left := ScaleX(18);
+    NoteEdit.Top := NoteLabel.Top + NoteLabel.Height + ScaleY(6);
+    NoteEdit.Width := ScaleX(364);
+    NoteEdit.MaxLength := 300;
+    Y := NoteEdit.Top + NoteEdit.Height;
     SkipBtn := TNewButton.Create(Form);
     SkipBtn.Parent := Form;
     SkipBtn.Caption := 'Skip';
@@ -251,9 +341,18 @@ begin
     Form.ClientHeight := SkipBtn.Top + SkipBtn.Height + ScaleY(16);
     Form.FlipAndCenterIfNeeded(False, nil, False);
     if Form.ShowModal = mrOk then
+    begin
+      Reasons := '';
       for I := 0 to GetArrayLength(Ids) - 1 do
         if Boxes[I].Checked then
-          SendUninstallReason(Ids[I]);
+        begin
+          if Reasons <> '' then
+            Reasons := Reasons + ',';
+          Reasons := Reasons + Ids[I];
+        end;
+      if (Reasons <> '') or (Trim(NoteEdit.Text) <> '') then
+        SendUninstallFeedback(Reasons, Trim(NoteEdit.Text));
+    end;
   finally
     Form.Free;
   end;
@@ -267,6 +366,8 @@ begin
     if not UninstallSilent and not TelemetryOffByPolicy then
       AskWhyLeaving;
     StopDayvu;
+    // "Start with Windows" (on by default since 1.7) must not outlive the app
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'CalendarWidget');
   end;
   // user data (settings + Google session in the WebView2 profile) lives in
   // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall.

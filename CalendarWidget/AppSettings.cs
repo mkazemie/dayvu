@@ -61,6 +61,11 @@ public class AppSettings
     // local date (yyyy-MM-dd) of the last daily statistics ping
     public string? LastPingDay { get; set; }
 
+    // how many pings went out that day, and the setup the last one reported: a changed setup
+    // (signed in, another mode...) is reported again the same day, a few times at most
+    public int PingsToday { get; set; }
+    public string? LastPingState { get; set; }
+
     // the last installer run whose statistics checkbox was applied (its InstallStamp)
     public string? InstallerStampSeen { get; set; }
 

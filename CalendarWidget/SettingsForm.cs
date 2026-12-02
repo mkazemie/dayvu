@@ -79,7 +79,7 @@ public class SettingsForm : Form
     private readonly Label dAccount = Desc("Checking…");
     private readonly Button btnAccount;
     private readonly Label tStats = Title("Anonymous usage statistics");
-    private readonly Label dStats = Desc("Once a day: app and Windows version, your settings and any errors. Never your calendar.");
+    private readonly Label dStats = Desc("Helps improve Dayvu. Never your calendar.");
     private readonly ToggleSwitch swStats = new();
 
     // footer
@@ -653,7 +653,7 @@ public class SettingsForm : Form
         return key?.GetValue(RunValueName) is not null;
     }
 
-    private static void SetStartup(bool enable)
+    internal static void SetStartup(bool enable)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
         if (enable)

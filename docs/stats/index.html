@@ -531,6 +531,7 @@
       ret.length && { head: ['First used (week of)', 'New installs', 'After a week', 'After a month'],
         rows: ret.map(r => [fmtDay(r.week_start), +r.size, pct(r.week1, r.size), pct(r.month1, r.size)]).reverse() });
 
+    const usedName = { '0': 'The same day', '1-6': 'Under a week', '7-29': 'Under a month', '30+': 'A month or more' };
     const setup = app ? app.setup_7d : {};
     const names = {
       mode: { widget: 'See-through widget', wallpaper: 'Behind the icons (wallpaper)', interactive: 'Interactive window' },
@@ -569,11 +570,19 @@
 
     const un = app ? app.uninstall : { reasons: [], notes: [] };
     const why = { 'not-needed': "Didn't need it", bug: "Something didn't work", 'sign-in': "Couldn't sign in", look: "Didn't look right",
-      'in-the-way': 'Got in the way', 'missing-feature': 'Missing a feature', other: 'Something else' };
-    card('app-uninstall', 'Why people uninstalled', 'Reasons ticked in the uninstaller, last 90 days (one count per tick)',
-      body => appMissing || (un.reasons.length ? barList(body, un.reasons.map(r => ({ label: why[r.reason] || r.reason || '(no reason)', value: +r.n })), 'answers')
+      'in-the-way': 'Got in the way', 'missing-feature': 'Missing a feature', other: 'Something else',
+      trying: 'Was just trying it', 'other-calendar': 'Uses another calendar', slow: 'Slowed the PC down', reinstall: 'Reinstalling' };
+    const whyAll = list => String(list || '').split(',').filter(Boolean).map(r => why[r] || r).join(', ');
+    card('app-uninstall', 'Why people uninstalled', 'Reasons ticked in the uninstaller, last 90 days (one count per tick'
+        + (un.answers ? '; ' + un.answers + ' answers' : '') + '). Typed notes are in the table.',
+      body => appMissing || (un.reasons.length ? barList(body, un.reasons.map(r => ({ label: why[r.reason] || r.reason || '(no reason)', value: +r.n })), 'ticks')
         : 'No answers yet.'),
-      un.notes.length && { head: ['Day', 'Reason', 'Note'], rows: un.notes.map(n => [fmtDay(n.day), why[n.reason] || n.reason || '', n.note]) });
+      un.notes.length && { head: ['Day', 'Reasons', 'Installed for', 'Note'],
+        rows: un.notes.map(n => [fmtDay(n.day), whyAll(n.reason), n.used ? usedName[n.used] || n.used : '', n.note]) });
+    const usedRows = ['0', '1-6', '7-29', '30+'].filter(k => un.used && un.used[k]).map(k => ({ label: usedName[k], value: +un.used[k] }));
+    card('app-uninstall-used', 'How long before uninstalling', 'Days between first use and the uninstall, last 90 days (Dayvu 1.7+)',
+      body => appMissing || (usedRows.length ? barList(body, usedRows, 'uninstalls') : 'No answers yet.'),
+      usedRows.length && { head: ['Installed for', 'Uninstalls'], rows: usedRows.map(r => [r.label, r.value]) });
   }
 
   document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => {

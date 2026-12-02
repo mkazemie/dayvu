@@ -22,8 +22,9 @@ CREATE TABLE IF NOT EXISTS events (
   news       TINYINT      NULL,                  -- occasional news on/off (1.7+)
   err_type   VARCHAR(80)  NULL,
   err_where  VARCHAR(120) NULL,
-  reason     VARCHAR(32)  NULL,                  -- uninstall page
-  note       VARCHAR(500) NULL,                  -- uninstall page, typed by the user on purpose
+  reason     VARCHAR(400) NULL,                  -- uninstaller: ticked reason ids, comma-separated
+  used       VARCHAR(8)   NULL,                  -- uninstaller: days installed, 0 | 1-6 | 7-29 | 30+
+  note       VARCHAR(500) NULL,                  -- uninstaller, typed by the user on purpose
   KEY k_kind_day (kind, day),
   KEY k_install_day (install_id, day)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

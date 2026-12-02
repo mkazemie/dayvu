@@ -15,7 +15,9 @@ namespace CalendarWidget;
 /// Anonymous usage statistics, sent to the author's own server (t.dayvu.app) over HTTPS.
 ///
 /// What is sent, and nothing else:
-/// - once a day: a random install ID (made on this PC, not tied to the user), app version, Windows
+/// - once a day (again that day, twice more at most, only if the setup changed since, so the day's
+///   record shows how Dayvu ended up being used rather than its first two minutes): a random
+///   install ID (made on this PC, not tied to the user), app version, Windows
 ///   version, the Windows region setting, and how Dayvu is set up (mode, transparency range, title
 ///   bar, monitors, display scale, start with Windows, signed in yes/no, light or dark calendar,
 ///   news on or off);
@@ -35,6 +37,7 @@ public static class Telemetry
     private const string PolicyKey = @"Software\Policies\Dayvu";
     private const string InstallerKey = @"Software\Dayvu";  // written by the installer (its checkbox)
     private const int MaxErrorsPerDay = 5;
+    private const int MaxPingsPerDay = 3;
 
     private static readonly HttpClient Http = CreateClient();
     private static AppSettings? settings;
@@ -95,17 +98,25 @@ public static class Telemetry
     public sealed record Snapshot(string Mode, int TransparencyPercent, bool TitleBar, int Monitors, int ScalePercent,
         bool StartWithWindows, bool SignedIn, bool DarkCalendar, bool News);
 
-    /// <summary>Sends today's ping if it hasn't gone out yet (one per local calendar day).</summary>
+    /// <summary>
+    /// Sends today's ping if it hasn't gone out yet, or again if the setup changed since (the
+    /// server keeps one record per install and day: the latest). The first ping of a new install
+    /// leaves two minutes after start, before most people have signed in or picked a mode.
+    /// </summary>
     public static async Task PingIfDueAsync(Func<Task<Snapshot>> snapshot)
     {
         if (!Enabled || settings is null)
             return;
         string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (settings.LastPingDay == today)
+        bool newDay = settings.LastPingDay != today;
+        if (!newDay && settings.PingsToday >= MaxPingsPerDay)
             return;
         Snapshot s;
         try { s = await snapshot(); }
         catch { return; }
+        string state = s.ToString();
+        if (!newDay && state == settings.LastPingState)
+            return;
         if (await PostAsync(new Dictionary<string, object?>
             {
                 ["e"] = "ping",
@@ -125,7 +136,9 @@ public static class Telemetry
                 ["news"] = s.News,
             }))
         {
+            settings.PingsToday = newDay ? 1 : settings.PingsToday + 1;
             settings.LastPingDay = today;
+            settings.LastPingState = state;
             settings.Save();
         }
     }

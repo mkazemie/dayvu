@@ -72,12 +72,21 @@ try {
         FROM events WHERE kind='error' AND day >= UTC_DATE() - INTERVAL 30 DAY
         GROUP BY err_type, err_where, version ORDER BY installs DESC, reports DESC LIMIT 50");
 
-    // uninstall feedback, last 90 days
+    // uninstall feedback, last 90 days. Since 1.7 one row per uninstall with its ticks comma-separated
+    // (before: one row per tick), so reasons are counted per tick and answers per row.
+    $rows = $q("SELECT reason, used FROM events WHERE kind='uninstall' AND day >= UTC_DATE() - INTERVAL 90 DAY");
+    $reasons = []; $used = [];
+    foreach ($rows as $r) {
+        foreach (array_filter(explode(',', (string)$r['reason'])) as $one) $reasons[$one] = ($reasons[$one] ?? 0) + 1;
+        if ($r['used'] !== null) $used[$r['used']] = ($used[$r['used']] ?? 0) + 1;
+    }
+    arsort($reasons);
     $out['uninstall'] = [
-        'reasons' => $q("SELECT reason, COUNT(*) AS n FROM events WHERE kind='uninstall' AND day >= UTC_DATE() - INTERVAL 90 DAY
-                         GROUP BY reason ORDER BY n DESC"),
-        'notes'   => $q("SELECT day, reason, note FROM events WHERE kind='uninstall' AND note IS NOT NULL
-                         ORDER BY id DESC LIMIT 30"),
+        'answers' => count($rows),
+        'reasons' => array_map(fn($k, $n) => ['reason' => (string)$k, 'n' => $n], array_keys($reasons), array_values($reasons)),
+        'used'    => $used,
+        'notes'   => $q("SELECT day, reason, used, note FROM events WHERE kind='uninstall' AND note IS NOT NULL
+                         ORDER BY id DESC LIMIT 50"),
     ];
 
     echo json_encode($out, JSON_UNESCAPED_SLASHES);

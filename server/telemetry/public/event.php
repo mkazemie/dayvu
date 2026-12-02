@@ -50,7 +50,8 @@ $row = [
     'news'       => flag($d, 'news'),
     'err_type'   => $kind === 'error' ? pick($d, 'type', '/^[\w.`]{1,80}$/') : null,
     'err_where'  => $kind === 'error' ? pick($d, 'where', '/^[\w.<>`|+\- ]{1,120}$/') : null,
-    'reason'     => $kind === 'uninstall' ? pick($d, 'reason', '/^[a-z-]{1,32}$/') : null,
+    'reason'     => $kind === 'uninstall' ? pick($d, 'reason', '/^[a-z-]{1,32}(,[a-z-]{1,32}){0,11}$/') : null,
+    'used'       => $kind === 'uninstall' ? pick($d, 'used', '/^(0|1-6|7-29|30\+)$/') : null,
     'note'       => null,
 ];
 if ($kind === 'uninstall' && isset($d['note']) && is_string($d['note'])) {
@@ -73,11 +74,18 @@ try {
     if (random_int(1, 100) === 1)
         $db->exec("DELETE FROM ratelimit WHERE day < UTC_DATE() - INTERVAL 1 DAY");
 
-    // one ping per install per day is enough
+    // one record per install per day: a later ping that day (the app sends one only when its
+    // setup changed) replaces the earlier values, so the day shows how the app ended up being used
     if ($kind === 'ping') {
-        $dup = $db->prepare("SELECT 1 FROM events WHERE kind = 'ping' AND install_id = ? AND day = ? LIMIT 1");
+        $dup = $db->prepare("SELECT id FROM events WHERE kind = 'ping' AND install_id = ? AND day = ? LIMIT 1");
         $dup->execute([$row['install_id'], $today]);
-        if ($dup->fetchColumn()) { http_response_code(204); exit; }
+        $id = $dup->fetchColumn();
+        if ($id) {
+            $keep = ['version', 'os', 'build', 'region', 'mode', 'transp', 'bar', 'mon', 'scale', 'autostart', 'signed_in', 'dark', 'news'];
+            $sql = 'UPDATE events SET ts = UTC_TIMESTAMP(), ' . implode(', ', array_map(fn($c) => "$c = ?", $keep)) . ' WHERE id = ?';
+            $db->prepare($sql)->execute(array_merge(array_map(fn($c) => $row[$c], $keep), [$id]));
+            http_response_code(204); exit;
+        }
     }
 
     $cols = array_keys($row);

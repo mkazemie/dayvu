@@ -65,6 +65,9 @@ public class MainForm : Form
     public event EventHandler? NewsChanged;
 
     private Action? balloonClick;  // what a click on the tray notification now showing does
+    private bool shuttingDown;     // Dayvu is closing or Windows is signing out: the browser going away is expected
+    private DateTime lastPageReload;
+    private readonly DateTime startedAt = DateTime.UtcNow;
 
     public MainForm()
     {
@@ -104,9 +107,19 @@ public class MainForm : Form
         // anonymous usage statistics: at most one ping per day (Telemetry.cs lists what is sent)
         Telemetry.Init(settings);
         News.Init(settings);
+
+        // a desktop calendar is only useful if it's there after a restart: new installs start with
+        // Windows (Settings > General switches it off). Existing installs keep what they had.
+        if (firstRun)
+        {
+            try { SettingsForm.SetStartup(true); }
+            catch { /* registry not writable: the Settings switch still shows the real state */ }
+        }
+        Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
         pingTimer.Tick += async (_, _) =>
         {
-            pingTimer.Interval = 3_600_000;
+            // 2 minutes after start, half an hour later, then hourly; Telemetry sends only what is due
+            pingTimer.Interval = pingTimer.Interval == 120_000 ? 1_800_000 : 3_600_000;
             await Telemetry.PingIfDueAsync(TelemetrySnapshotAsync);
         };
         pingTimer.Start();
@@ -337,7 +350,7 @@ public class MainForm : Form
             webView.CoreWebView2.ScriptDialogOpening += OnScriptDialog;
             await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(ThemeProbeScript);
             webView.CoreWebView2.DOMContentLoaded += (_, _) => ApplyEdgeShadows();
-            webView.CoreWebView2.ProcessFailed += (_, e) => Telemetry.ReportError("WebView2.ProcessFailed", e.ProcessFailedKind.ToString());
+            webView.CoreWebView2.ProcessFailed += OnProcessFailed;
             webView.CoreWebView2.Navigate(CalendarUrl);
 
             // WebView2's child windows didn't exist during the startup toggle; cover them now
@@ -353,6 +366,51 @@ public class MainForm : Form
                 "Dayvu", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Application.Exit();
         }
+    }
+
+    // ---------------- the embedded browser stopped ----------------
+
+    /// <summary>
+    /// WebView2 runs the calendar in separate browser processes, and they can end under us (a
+    /// crash, something killing them, a runtime update). A dead page is reloaded; when the whole
+    /// browser is gone this WebView2 can't be revived, so Dayvu starts afresh by itself: it
+    /// comes back in the same mode and place. Reported with the reason and exit code, so the
+    /// statistics can tell a crash from the process being ended.
+    /// </summary>
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        if (shuttingDown)
+            return;  // on sign-out and exit the browser simply leaves first: nothing failed
+        bool browserGone = e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+        Telemetry.ReportError("WebView2.ProcessFailed", $"{e.ProcessFailedKind} {e.Reason} {e.ExitCode}", wait: browserGone);
+
+        if (browserGone)
+        {
+            // not twice in a row: a copy that is itself a recovery and loses its browser within
+            // two minutes stays as it is rather than restarting forever
+            if (Program.StartedAsRecovery && (DateTime.UtcNow - startedAt).TotalMinutes < 2)
+                return;
+            Program.RestartAfterExit = true;
+            Application.Exit();
+        }
+        else if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited
+                 or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+        {
+            // "unresponsive" repeats while the page hangs: one reload a minute is enough
+            if ((DateTime.UtcNow - lastPageReload).TotalSeconds < 60)
+                return;
+            lastPageReload = DateTime.UtcNow;
+            try { webView.CoreWebView2.Reload(); }
+            catch { /* the browser went too: its own failure event follows */ }
+        }
+    }
+
+    private void OnSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs e) => shuttingDown = true;
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        shuttingDown = true;
+        base.OnFormClosing(e);
     }
 
     // ---------------- message boxes from the calendar page ----------------
@@ -1307,6 +1365,7 @@ public class MainForm : Form
             SaveBounds();
         settings.Save();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
         tray.Visible = false;
         tray.Dispose();
         TrayDateIcon.Free(dateIcon);
