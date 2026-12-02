@@ -67,6 +67,21 @@ public class AppSettings
     // newest version already announced in the tray, so each release is announced only once
     public string? NotifiedVersion { get; set; }
 
+    // occasional news from dayvu.app (see News.cs): on unless the user or a company policy turned it off
+    public bool NewsEnabled { get; set; } = true;
+
+    // local date (yyyy-MM-dd) Dayvu was first used on this PC; news stays quiet for the first weeks
+    public string? FirstSeenDay { get; set; }
+
+    // local date (yyyy-MM-dd) the last news message was shown: at most one per month
+    public string? LastNewsDay { get; set; }
+
+    // messages already shown, so each appears once
+    public List<string> SeenNewsIds { get; set; } = [];
+
+    // the message last shown and not opened yet: stays offered in Settings and the tray menu
+    public NewsItem? CurrentNews { get; set; }
+
     // saved window bounds (borderless state); Width == 0 means "not set yet"
     public int WinX { get; set; }
     public int WinY { get; set; }

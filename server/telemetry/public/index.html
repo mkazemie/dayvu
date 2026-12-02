@@ -10,11 +10,11 @@
 <body>
 <h1>Dayvu usage statistics</h1>
 <p>This address receives the <b>anonymous</b> usage statistics of <a href="https://dayvu.app/">Dayvu</a>, the desktop widget for Google Calendar.</p>
-<p>Once a day the app sends: a random install ID made on the PC, the app and Windows version, the Windows region setting, how Dayvu is set up (mode, transparency range, title bar, monitors, display scale, start with Windows, signed in yes/no, light or dark calendar), and the type of any error. Never calendar content, account details or anything from the web page. IP addresses are not stored.</p>
+<p>Once a day the app sends: a random install ID made on the PC, the app and Windows version, the Windows region setting, how Dayvu is set up (mode, transparency range, title bar, monitors, display scale, start with Windows, signed in yes/no, light or dark calendar, news on or off), and the type of any error. Never calendar content, account details or anything from the web page. IP addresses are not stored.</p>
 <h2>Turning it off</h2>
 <ul>
 <li>Users: the installer's checkbox, or Settings → General → Anonymous usage statistics.</li>
-<li>IT, for every PC: registry policy <code>HKLM\Software\Policies\Dayvu</code>, DWORD <code>DisableTelemetry</code> = <code>1</code> (nothing is sent at all). Windows' own diagnostic-data policy set to 0 ("Security") is honoured too. Silent installs: <code>/MERGETASKS="!usagestats"</code>. <code>DisableUpdateCheck</code> = <code>1</code> also stops the daily update check.</li>
+<li>IT, for every PC: registry policy <code>HKLM\Software\Policies\Dayvu</code>, DWORD <code>DisableTelemetry</code> = <code>1</code> (nothing is sent at all). Windows' own diagnostic-data policy set to 0 ("Security") is honoured too. Silent installs: <code>/MERGETASKS="!usagestats"</code>. <code>DisableUpdateCheck</code> = <code>1</code> also stops the daily update check and the occasional news; <code>DisableNews</code> = <code>1</code> stops only the news.</li>
 </ul>
 <p>The app's code and this endpoint's code are open source: <a href="https://github.com/mkazemie/dayvu">github.com/mkazemie/dayvu</a> (<code>CalendarWidget/Telemetry.cs</code>, <code>server/telemetry/</code>).</p>
 </body>

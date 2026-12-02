@@ -67,6 +67,9 @@ public class SettingsForm : Form
     private readonly Label tTrayDate = Title("Date in the tray icon");
     private readonly Label dTrayDate = Desc("Shows today's date instead of the Dayvu icon.");
     private readonly ToggleSwitch swTrayDate = new();
+    private readonly Label tNews = Title("News from Dayvu");
+    private readonly Label dNews = Desc("A tray notification about new versions, once a month at most.");
+    private readonly ToggleSwitch swNews = new();
 
     // General
     private readonly Label tStartup = Title("Start with Windows");
@@ -80,6 +83,8 @@ public class SettingsForm : Form
     private readonly ToggleSwitch swStats = new();
 
     // footer
+    private readonly LinkLabel lnkNews = new() { LinkBehavior = LinkBehavior.HoverUnderline, Visible = false };  // the message on offer
+    private bool hasNews;
     private readonly LinkLabel lnkAbout = new() { LinkBehavior = LinkBehavior.HoverUnderline };
     private readonly Button btnDonate;
     private readonly Button btnExit;
@@ -151,6 +156,12 @@ public class SettingsForm : Form
                 LayoutForDpi(DeviceDpi);  // the row grows or shrinks with the picker
         });
         Bind(swTrayDate, tTrayDate, dTrayDate, settings.TrayIconShowsDate, main.SetTrayIconShowsDate);
+        Bind(swNews, tNews, dNews, main.NewsEnabled, main.SetNewsEnabled);
+        if (Telemetry.NewsDisabledByPolicy)
+        {
+            swNews.Enabled = false;  // the organisation decided; the switch only shows it
+            dNews.Text = "Turned off by your organization.";
+        }
 
         // ---- General ----
         Bind(swStartup, tStartup, dStartup, IsStartupEnabled(), SetStartup);
@@ -171,14 +182,25 @@ public class SettingsForm : Form
             swMove.Checked = settings.AllowMoveResize;
             swShowDesktop.Checked = settings.StayOnShowDesktop;
             swTrayDate.Checked = settings.TrayIconShowsDate;
+            swNews.Checked = main.NewsEnabled;
         };
 
         // ---- footer: version, update offer, problem reports, support ----
         lnkAbout.LinkClicked += (_, e) => OpenUrl((string)e.Link!.LinkData!);
         main.AvailableUpdateChanged += (_, _) => RefreshAbout();
         RefreshAbout();
+        lnkNews.LinkClicked += (_, e) =>
+        {
+            if ((string)e.Link!.LinkData! == "open")
+                main.OpenNews();
+            else
+                main.SetNewsEnabled(false);  // "Don't show news": the same switch as above
+        };
+        main.NewsChanged += (_, _) => RefreshNews();
+        RefreshNews();
+        // the page, not a payment provider: what is behind it can change without a new release
         btnDonate = ActionButton("♥  Support Dayvu");
-        btnDonate.Click += (_, _) => OpenUrl("https://paypal.me/MahdiKazemiesfahani");
+        btnDonate.Click += (_, _) => OpenUrl("https://dayvu.app/support/?utm_source=app&utm_campaign=settings-support");
         btnExit = ActionButton("Quit Dayvu");
         btnExit.Click += (_, _) => Application.Exit();
 
@@ -186,9 +208,9 @@ public class SettingsForm : Form
             hLook, tAlpha, valAlpha, dAlpha, sldAlpha, tShadow, dShadow, sldShadow, valShadowLeft, valShadowRight,
             tTitleBar, dTitleBar, swTitleBar, lblTip,
             hBehaviour, tBehind, dBehind, swBehind, tShowDesktop, dShowDesktop, swShowDesktop, tMove, dMove, swMove,
-            hTray, tCorner, dCorner, swCorner, cmbCorner, tTrayDate, dTrayDate, swTrayDate,
+            hTray, tCorner, dCorner, swCorner, cmbCorner, tTrayDate, dTrayDate, swTrayDate, tNews, dNews, swNews,
             hGeneral, tStartup, dStartup, swStartup, tStats, dStats, swStats, tAccount, dAccount, btnAccount,
-            lnkAbout, btnDonate, btnExit]);
+            lnkNews, lnkAbout, btnDonate, btnExit]);
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         ApplyPalette();
@@ -229,19 +251,19 @@ public class SettingsForm : Form
         foreach (Control c in Controls)
         {
             bool onCard = c is not Label || !(c == hLook || c == hBehaviour || c == hTray || c == hGeneral || c == lblTip);
-            if (c == lnkAbout || c == btnDonate || c == btnExit)
+            if (c == lnkNews || c == lnkAbout || c == btnDonate || c == btnExit)
                 onCard = false;
             c.BackColor = onCard ? p.Card : p.Back;
             c.ForeColor = p.Fore;
         }
         foreach (var h in new[] { hLook, hBehaviour, hTray, hGeneral })
             h.ForeColor = p.Fore;
-        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dStartup, dStats, dAccount })
+        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dNews, dStartup, dStats, dAccount })
             d.ForeColor = p.Muted;
         lblTip.ForeColor = p.Muted;
         valAlpha.ForeColor = valShadowLeft.ForeColor = valShadowRight.ForeColor = p.Accent;
 
-        foreach (var sw in new[] { swTitleBar, swBehind, swShowDesktop, swMove, swCorner, swTrayDate, swStartup, swStats })
+        foreach (var sw in new[] { swTitleBar, swBehind, swShowDesktop, swMove, swCorner, swTrayDate, swNews, swStartup, swStats })
         {
             sw.OnColor = p.Accent;
             sw.OnKnob = p.OnAccent;
@@ -269,6 +291,9 @@ public class SettingsForm : Form
         lnkAbout.ForeColor = p.Muted;
         lnkAbout.LinkColor = lnkAbout.VisitedLinkColor = p.Accent;
         lnkAbout.ActiveLinkColor = p.Fore;
+        lnkNews.ForeColor = p.Fore;
+        lnkNews.LinkColor = lnkNews.VisitedLinkColor = p.Accent;
+        lnkNews.ActiveLinkColor = p.Fore;
 
         if (IsHandleCreated)
             NativeMethods.ApplyTitleBarTheme(Handle, p.Dark, p.Back);
@@ -333,9 +358,9 @@ public class SettingsForm : Form
             c.Font = body;
         foreach (var h in new[] { hLook, hBehaviour, hTray, hGeneral })
             h.Font = heading;
-        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dStartup, dStats, dAccount })
+        foreach (var d in new[] { dAlpha, dShadow, dTitleBar, dBehind, dShowDesktop, dMove, dCorner, dTrayDate, dNews, dStartup, dStats, dAccount })
             d.Font = small;
-        valShadowLeft.Font = valShadowRight.Font = lblTip.Font = lnkAbout.Font = small;
+        valShadowLeft.Font = valShadowRight.Font = lblTip.Font = lnkAbout.Font = lnkNews.Font = small;
 
         cards.Clear();
         dividers.Clear();
@@ -426,10 +451,15 @@ public class SettingsForm : Form
             ry => SwitchRow(rightX, ry, tMove, dMove, swMove, sw, sh));
         rightY = Section(rightX, rightY, hTray,
             ry => SwitchRow(rightX, ry, tCorner, dCorner, swCorner, sw, sh, swCorner.Checked ? cmbCorner : null),
-            ry => SwitchRow(rightX, ry, tTrayDate, dTrayDate, swTrayDate, sw, sh));
+            ry => SwitchRow(rightX, ry, tTrayDate, dTrayDate, swTrayDate, sw, sh),
+            ry => SwitchRow(rightX, ry, tNews, dNews, swNews, sw, sh));
+
+        // the news message on offer, across both columns, only while there is one
+        int footY = Math.Max(leftY, rightY) - S(6);
+        if (hasNews)
+            footY = Place(lnkNews, margin + S(2), footY, S(LogicalWidth) - 2 * margin - S(4)) + S(14);
 
         // footer: version / update / report on the left, support and quit on the right
-        int footY = Math.Max(leftY, rightY) - S(6);
         int exitW = S(112), donateW = S(150);
         btnExit.SetBounds(S(LogicalWidth) - margin - exitW, footY, exitW, bh);
         btnDonate.SetBounds(btnExit.Left - S(10) - donateW, footY, donateW, bh);
@@ -572,6 +602,26 @@ public class SettingsForm : Form
         lnkAbout.Links.Add(lnkAbout.Text.Length - report.Length, report.Length, UpdateChecker.RepoUrl + "/issues/new/choose");
         if (IsHandleCreated)
             LayoutForDpi(DeviceDpi);  // the update line may need more room
+    }
+
+    /// <summary>The news message on offer: "Title: text  Read more · Don't show news". Hidden when there is none.</summary>
+    private void RefreshNews()
+    {
+        const string open = "Read more", off = "Don't show news";
+        var item = main.CurrentNews;
+        swNews.Checked = main.NewsEnabled;
+        hasNews = item is not null;  // (Visible reads false while the window is hidden)
+        lnkNews.Visible = hasNews;
+        lnkNews.Links.Clear();
+        if (item is not null)
+        {
+            string lead = item.Title + ": " + item.Text + "  ";
+            lnkNews.Text = lead + open + "  ·  " + off;
+            lnkNews.Links.Add(lead.Length, open.Length, "open");
+            lnkNews.Links.Add(lnkNews.Text.Length - off.Length, off.Length, "off");
+        }
+        if (IsHandleCreated)
+            LayoutForDpi(DeviceDpi);  // the line appears or goes: the footer moves
     }
 
     private static void OpenUrl(string url)

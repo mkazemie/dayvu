@@ -539,6 +539,7 @@
       bar: { 1: 'Title bar shown', 0: 'Title bar hidden' },
       autostart: { 1: 'Starts with Windows', 0: 'Started by hand' },
       dark: { 1: 'Dark calendar', 0: 'Light calendar' },
+      news: { 1: 'News on', 0: 'News switched off', unknown: 'Older version (no news)' },
     };
     const setupCard = (id, title, sub, key, labelFor = v => v) => {
       const rows = Object.entries(setup[key] || {}).map(([v, n]) => ({ label: (names[key] && names[key][v]) || labelFor(v), value: +n }));
@@ -557,6 +558,7 @@
     setupCard('app-bar', 'App: title bar in widget mode', last7, 'bar');
     setupCard('app-autostart', 'App: start with Windows', last7, 'autostart');
     setupCard('app-dark', 'App: calendar theme', last7, 'dark');
+    setupCard('app-news', 'App: news from Dayvu', last7 + '; a jump in "switched off" after a message means it annoyed people', 'news');
 
     const errs = app ? app.errors_30d : [];
     card('app-errors', 'App: errors', 'Last 30 days: error type, where in the app, version; ranked by installs affected',

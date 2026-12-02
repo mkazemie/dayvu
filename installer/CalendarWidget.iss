@@ -6,7 +6,7 @@
 ; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.6.1"
+#define MyAppVersion "1.7.0"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -38,7 +38,7 @@ SignedUninstaller=yes
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 ; checked by default; IT can skip it with /MERGETASKS="!usagestats" or the DisableTelemetry policy
-Name: "usagestats"; Description: "Send anonymous usage statistics: app and Windows version, settings and errors, never your calendar. (Unchecking sends one last anonymous ""off"" signal, then nothing.)"; GroupDescription: "Privacy:"
+Name: "usagestats"; Description: "Send anonymous usage statistics: app and Windows version, settings and errors, never your calendar."; GroupDescription: "Privacy:"
 
 [Registry]
 ; the app reads the checkbox from here (Telemetry.cs); a new InstallStamp per run so it's applied once

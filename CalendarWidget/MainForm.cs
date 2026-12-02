@@ -59,6 +59,13 @@ public class MainForm : Form
     public UpdateChecker.Release? AvailableUpdate => availableUpdate;
     public event EventHandler? AvailableUpdateChanged;
 
+    /// <summary>The news message last shown and not opened yet (see News.cs), or null.</summary>
+    public NewsItem? CurrentNews => News.Current(settings);
+    public bool NewsEnabled => News.Enabled(settings);
+    public event EventHandler? NewsChanged;
+
+    private Action? balloonClick;  // what a click on the tray notification now showing does
+
     public MainForm()
     {
         Text = "Dayvu";
@@ -96,6 +103,7 @@ public class MainForm : Form
 
         // anonymous usage statistics: at most one ping per day (Telemetry.cs lists what is sent)
         Telemetry.Init(settings);
+        News.Init(settings);
         pingTimer.Tick += async (_, _) =>
         {
             pingTimer.Interval = 3_600_000;
@@ -115,18 +123,66 @@ public class MainForm : Form
     {
         updateTimer.Interval = (int)TimeSpan.FromHours(24).TotalMilliseconds;
         var release = await UpdateChecker.CheckAsync();
-        if (release is null || release == availableUpdate)
-            return;
-        availableUpdate = release;
-        AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
-        if (settings.NotifiedVersion != release.Version.ToString())
+        if (release is not null && release != availableUpdate)
         {
-            settings.NotifiedVersion = release.Version.ToString();
-            settings.Save();
-            tray.BalloonTipTitle = "Update available";
-            tray.BalloonTipText = $"Dayvu {release.Version} is out. Open Settings to download it.";
-            tray.ShowBalloonTip(10000);
+            availableUpdate = release;
+            AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
+            if (settings.NotifiedVersion != release.Version.ToString())
+            {
+                settings.NotifiedVersion = release.Version.ToString();
+                settings.Save();
+                ShowBalloon("Update available", $"Dayvu {release.Version} is out. Open Settings to download it.", ShowSettings);
+                return;  // one notification at a time: news waits for tomorrow's check
+            }
         }
+        await CheckForNewsAsync();
+    }
+
+    // occasional news from dayvu.app, with the daily update check. News.cs holds the limits
+    // (quiet first weeks, one message a month, each once); a message is announced once in the
+    // tray and stays offered in Settings and the tray menu until it is opened.
+    private async Task CheckForNewsAsync()
+    {
+        var before = settings.CurrentNews;
+        if (CurrentNews != before)
+            NewsChanged?.Invoke(this, EventArgs.Empty);  // the offered message went out of date
+        var item = await News.CheckAsync(settings);
+        if (item is null || !News.Enabled(settings))
+            return;
+        News.MarkShown(settings, item);
+        NewsChanged?.Invoke(this, EventArgs.Empty);
+        ShowBalloon(item.Title, item.Text, OpenNews);
+    }
+
+    /// <summary>Open the offered message's page in the browser; that also takes the offer away.</summary>
+    public void OpenNews()
+    {
+        if (CurrentNews is not { } item)
+            return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(item.Url) { UseShellExecute = true }); }
+        catch { return; }  // no default browser: keep the offer
+        settings.CurrentNews = null;
+        settings.Save();
+        NewsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetNewsEnabled(bool on)
+    {
+        if (settings.NewsEnabled == on)
+            return;
+        settings.NewsEnabled = on;
+        if (!on)
+            settings.CurrentNews = null;
+        OptionChanged();
+        NewsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ShowBalloon(string title, string text, Action? onClick)
+    {
+        balloonClick = onClick;
+        tray.BalloonTipTitle = title;
+        tray.BalloonTipText = text;
+        tray.ShowBalloonTip(10000);
     }
 
     // native window behaviors (Aero Snap, drag-to-top / double-click maximize) require these
@@ -266,10 +322,8 @@ public class MainForm : Form
         SetClickThrough(!firstRun);
         if (firstRun)
         {
-            tray.BalloonTipTitle = "Dayvu";
-            tray.BalloonTipText = "Sign in to Google Calendar, then use the tray menu or the "
-                + "hover panel (bottom-right of the screen) to enable click-through mode.";
-            tray.ShowBalloonTip(10000);
+            ShowBalloon("Dayvu", "Sign in to Google Calendar, then use the tray menu or the "
+                + "hover panel (bottom-right of the screen) to enable click-through mode.", null);
         }
 
         try
@@ -277,6 +331,10 @@ public class MainForm : Form
             var env = await CoreWebView2Environment.CreateAsync(null, AppSettings.WebViewDataFolder);
             await webView.EnsureCoreWebView2Async(env);
             webView.CoreWebView2.WebMessageReceived += OnWebMessage;
+            // the browser's own message boxes pause the whole page while open, and in widget
+            // mode nobody can click them: OnScriptDialog answers them instead
+            webView.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = false;
+            webView.CoreWebView2.ScriptDialogOpening += OnScriptDialog;
             await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(ThemeProbeScript);
             webView.CoreWebView2.DOMContentLoaded += (_, _) => ApplyEdgeShadows();
             webView.CoreWebView2.ProcessFailed += (_, e) => Telemetry.ReportError("WebView2.ProcessFailed", e.ProcessFailedKind.ToString());
@@ -294,6 +352,53 @@ public class MainForm : Form
             MessageBox.Show("Failed to start the embedded browser (WebView2 runtime missing?):\n\n" + ex.Message,
                 "Dayvu", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Application.Exit();
+        }
+    }
+
+    // ---------------- message boxes from the calendar page ----------------
+
+    /// <summary>
+    /// Google Calendar's "Alerts" notification setting shows reminders with the browser's
+    /// alert box. While such a box is open the page's script is paused: the red "now" line and
+    /// event updates freeze until someone presses OK, and in widget mode the box can't be
+    /// clicked at all. So an alert becomes a tray notification and the page carries on.
+    /// Questions (OK / Cancel) are asked in a normal dialog in interactive mode; in widget mode
+    /// they count as Cancel, the safe answer when nobody can reply.
+    /// </summary>
+    private void OnScriptDialog(object? sender, CoreWebView2ScriptDialogOpeningEventArgs e)
+    {
+        switch (e.Kind)
+        {
+            case CoreWebView2ScriptDialogKind.Alert:
+                string text = (e.Message ?? "").Trim();
+                if (text.Length > 0)
+                    ShowBalloon("Google Calendar", text.Length <= 250 ? text : text[..249] + "…", null);
+                break;  // returning without a deferral dismisses it: the page never waits
+
+            case CoreWebView2ScriptDialogKind.Beforeunload:
+                e.Accept();  // "leave this page?": never trap the widget on a page
+                break;
+
+            case CoreWebView2ScriptDialogKind.Confirm when !isClickThrough:
+                // ask after this handler returns (a modal dialog inside a WebView2 event handler re-enters it)
+                string question = e.Message ?? "";
+                var deferral = e.GetDeferral();
+                BeginInvoke(() =>
+                {
+                    try
+                    {
+                        if (MessageBox.Show(this, question, "Google Calendar", MessageBoxButtons.OKCancel,
+                                MessageBoxIcon.Question) == DialogResult.OK)
+                            e.Accept();
+                    }
+                    finally
+                    {
+                        deferral.Complete();
+                    }
+                });
+                break;
+
+            // Confirm in widget mode, and Prompt: left unanswered, which the page sees as Cancel
         }
     }
 
@@ -907,7 +1012,7 @@ public class MainForm : Form
         string mode = !isClickThrough ? "interactive" : settings.BehindDesktopIcons ? "wallpaper" : "widget";
         int scale = (int)Math.Round(NativeMethods.MonitorDpi(Handle) * 100 / 96.0);
         return new Telemetry.Snapshot(mode, settings.TransparencyPercent, settings.ShowTitleBar, Screen.AllScreens.Length,
-            scale, SettingsForm.IsStartupEnabled(), await IsSignedInAsync(), theme.IsDark);
+            scale, SettingsForm.IsStartupEnabled(), await IsSignedInAsync(), theme.IsDark, News.Enabled(settings));
     }
 
     /// <summary>Signed-in check: Google's session cookies exist in the widget's profile.</summary>
@@ -969,11 +1074,17 @@ public class MainForm : Form
         var move = new ToolStripMenuItem("Allow moving and resizing", null, (_, _) => SetAllowMoveResize(!settings.AllowMoveResize));
         var desk = new ToolStripMenuItem("Stay visible on Show Desktop", null, (_, _) => SetStayOnShowDesktop(!settings.StayOnShowDesktop));
         var date = new ToolStripMenuItem("Show today's date in tray icon", null, (_, _) => SetTrayIconShowsDate(!settings.TrayIconShowsDate));
-        menu.Items.AddRange([widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
+        // the news message on offer, if any (News.cs): shown at the top until it is opened
+        var news = new ToolStripMenuItem("", null, (_, _) => OpenNews()) { Visible = false };
+        var newsLine = new ToolStripSeparator { Visible = false };
+        menu.Items.AddRange([news, newsLine, widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add("Exit", null, (_, _) => Application.Exit());
         menu.Opening += (_, _) =>
         {
+            var item = CurrentNews;
+            news.Visible = newsLine.Visible = item is not null;
+            news.Text = item is null ? "" : "News: " + item.Title.Replace("&", "&&");
             widget.Checked = isClickThrough;
             behind.Checked = settings.BehindDesktopIcons;
             bar.Checked = settings.ShowTitleBar;
@@ -987,7 +1098,7 @@ public class MainForm : Form
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
         tray.DoubleClick += (_, _) => ShowSettings();
-        tray.BalloonTipClicked += (_, _) => { if (availableUpdate is not null) ShowSettings(); };
+        tray.BalloonTipClicked += (_, _) => balloonClick?.Invoke();
     }
 
     // ---------------- options shared by Settings and the tray menu ----------------

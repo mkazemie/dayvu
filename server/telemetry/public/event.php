@@ -47,6 +47,7 @@ $row = [
     'autostart'  => flag($d, 'auto'),
     'signed_in'  => flag($d, 'signed'),
     'dark'       => flag($d, 'dark'),
+    'news'       => flag($d, 'news'),
     'err_type'   => $kind === 'error' ? pick($d, 'type', '/^[\w.`]{1,80}$/') : null,
     'err_where'  => $kind === 'error' ? pick($d, 'where', '/^[\w.<>`|+\- ]{1,120}$/') : null,
     'reason'     => $kind === 'uninstall' ? pick($d, 'reason', '/^[a-z-]{1,32}$/') : null,

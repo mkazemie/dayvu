@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS events (
   autostart  TINYINT      NULL,
   signed_in  TINYINT      NULL,
   dark       TINYINT      NULL,
+  news       TINYINT      NULL,                  -- occasional news on/off (1.7+)
   err_type   VARCHAR(80)  NULL,
   err_where  VARCHAR(120) NULL,
   reason     VARCHAR(32)  NULL,                  -- uninstall page

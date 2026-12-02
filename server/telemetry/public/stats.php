@@ -53,11 +53,11 @@ try {
 
     // how active installs are set up: each install's latest ping in the last 7 days
     $latest = $q("
-        SELECT e.version, e.os, e.region, e.mode, e.transp, e.bar, e.mon, e.scale, e.autostart, e.signed_in, e.dark
+        SELECT e.version, e.os, e.region, e.mode, e.transp, e.bar, e.mon, e.scale, e.autostart, e.signed_in, e.dark, e.news
         FROM events e JOIN (SELECT MAX(id) AS mid FROM events WHERE kind='ping' AND day >= UTC_DATE() - INTERVAL 7 DAY
                             GROUP BY install_id) l ON e.id = l.mid");
     $setup = [];
-    foreach (['version', 'os', 'region', 'mode', 'transp', 'bar', 'mon', 'scale', 'autostart', 'signed_in', 'dark'] as $k) {
+    foreach (['version', 'os', 'region', 'mode', 'transp', 'bar', 'mon', 'scale', 'autostart', 'signed_in', 'dark', 'news'] as $k) {
         $counts = [];
         foreach ($latest as $r) { $v = $r[$k] ?? 'unknown'; $counts[(string)$v] = ($counts[(string)$v] ?? 0) + 1; }
         arsort($counts);

@@ -17,7 +17,8 @@ namespace CalendarWidget;
 /// What is sent, and nothing else:
 /// - once a day: a random install ID (made on this PC, not tied to the user), app version, Windows
 ///   version, the Windows region setting, and how Dayvu is set up (mode, transparency range, title
-///   bar, monitors, display scale, start with Windows, signed in yes/no, light or dark calendar);
+///   bar, monitors, display scale, start with Windows, signed in yes/no, light or dark calendar,
+///   news on or off);
 /// - when something breaks: the error's type and the app method it happened in (no message,
 ///   no file paths, nothing from the calendar page);
 /// - when the user switches statistics off: one last "off" signal WITHOUT the install ID.
@@ -45,6 +46,9 @@ public static class Telemetry
 
     /// <summary>IT turned the daily update check off by policy.</summary>
     public static bool UpdateCheckDisabledByPolicy { get; } = ReadPolicy("DisableUpdateCheck");
+
+    /// <summary>IT turned the occasional news off by policy (no update check also means no news: same daily request slot).</summary>
+    public static bool NewsDisabledByPolicy { get; } = ReadPolicy("DisableNews") || ReadPolicy("DisableUpdateCheck");
 
     public static bool Enabled => settings is { TelemetryEnabled: true } && !DisabledByPolicy;
 
@@ -89,7 +93,7 @@ public static class Telemetry
 
     /// <summary>How Dayvu is set up right now, for the daily ping.</summary>
     public sealed record Snapshot(string Mode, int TransparencyPercent, bool TitleBar, int Monitors, int ScalePercent,
-        bool StartWithWindows, bool SignedIn, bool DarkCalendar);
+        bool StartWithWindows, bool SignedIn, bool DarkCalendar, bool News);
 
     /// <summary>Sends today's ping if it hasn't gone out yet (one per local calendar day).</summary>
     public static async Task PingIfDueAsync(Func<Task<Snapshot>> snapshot)
@@ -118,6 +122,7 @@ public static class Telemetry
                 ["auto"] = s.StartWithWindows,
                 ["signed"] = s.SignedIn,
                 ["dark"] = s.DarkCalendar,
+                ["news"] = s.News,
             }))
         {
             settings.LastPingDay = today;
