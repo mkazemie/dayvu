@@ -267,6 +267,10 @@
   .ver time { color: var(--muted); font-size: .88rem; }
   .news ul { padding-left: 18px; color: var(--muted); }
   .news ul li { margin: 3px 0; }
+  /* the three latest releases; "Show older versions" opens the rest (without scripts everything shows) */
+  .js .news:not(.all) > li:nth-child(n+4) { display: none; }
+  .js .news:not(.all) > li:nth-child(3) { padding-bottom: 6px; }
+  #newsMore { margin: 16px 0 14px; }
 
   /* faq */
   details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; transition: border-color .2s; }
@@ -756,13 +760,7 @@
     <span class="eyebrow">Changelog</span>
     <h2>What's new</h2>
     <p class="lead">Updates are free. Installing a new version keeps your settings and Google sign-in.</p>
-    <ol class="news reveal">
-      <li>
-        <div class="ver"><b>1.6.1</b><time datetime="2026-11-30">November 2026</time></div>
-        <ul>
-          <li>Live-wallpaper mode: the calendar no longer fades away and disappears when Windows briefly hides the desktop behind it.</li>
-        </ul>
-      </li>
+    <ol class="news reveal" id="newsList">
       <li>
         <div class="ver"><b>1.7</b><time datetime="2026-12-02">December 2026</time></div>
         <ul>
@@ -771,6 +769,12 @@
           <li>Dayvu now starts with Windows on new installs, so your calendar is there after a restart. The switch is in Settings.</li>
           <li>If the built-in browser ever stops, Dayvu now brings the calendar back by itself.</li>
           <li>Windows notifications now carry the name Dayvu.</li>
+        </ul>
+      </li>
+      <li>
+        <div class="ver"><b>1.6.1</b><time datetime="2026-11-30">November 2026</time></div>
+        <ul>
+          <li>Live-wallpaper mode: the calendar no longer fades away and disappears when Windows briefly hides the desktop behind it.</li>
         </ul>
       </li>
       <li>
@@ -833,6 +837,7 @@
         </ul>
       </li>
     </ol>
+    <p class="center"><button type="button" class="btn btn-ghost btn-small" id="newsMore" aria-expanded="false" aria-controls="newsList" hidden>Show older versions</button></p>
     <p class="center"><a href="https://github.com/mkazemie/dayvu/releases">All release notes on GitHub →</a></p>
   </div>
 </section>
@@ -1159,6 +1164,19 @@
       });
     });
   })();
+</script>
+<script>
+// What's new: the three latest releases are shown, the button opens the older ones
+(function () {
+  var list = document.getElementById('newsList'), more = document.getElementById('newsMore');
+  if (!list || !more || list.children.length <= 3) return;
+  more.hidden = false;
+  more.addEventListener('click', function () {
+    var open = list.classList.toggle('all');
+    more.setAttribute('aria-expanded', open);
+    more.textContent = open ? 'Show fewer' : 'Show older versions';
+  });
+})();
 </script>
 </body>
 </html>
