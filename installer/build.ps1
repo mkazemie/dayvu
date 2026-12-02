@@ -1,6 +1,6 @@
 # Dayvu
 # Copyright (C) 2026 Mahdi Kazemiesfahani
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Shield-1.0.0
 #
 # Builds the signed installer: publish -> sign the app -> Inno Setup (signs setup + uninstaller).
 # Run from the repo root: powershell -File installer\build.ps1

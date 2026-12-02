@@ -1,6 +1,6 @@
 <?php
 // Dayvu: summary of the anonymous usage statistics for the private stats page (fetched daily by
-// .github/scripts/stats-dashboard.mjs with a bearer token). Copyright (C) 2026 Mahdi Kazemiesfahani. AGPL-3.0-or-later.
+// .github/scripts/stats-dashboard.mjs with a bearer token). Copyright (C) 2026 Mahdi Kazemiesfahani. PolyForm-Shield-1.0.0.
 declare(strict_types=1);
 
 header('Content-Type: application/json');

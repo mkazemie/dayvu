@@ -1,6 +1,6 @@
 # Dayvu
 # Copyright (C) 2026 Mahdi Kazemiesfahani
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Shield-1.0.0
 #
 # Once a day, record every release asset's download count and the repository's
 # traffic. GitHub only reports a running download total and keeps traffic for 14

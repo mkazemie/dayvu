@@ -1,5 +1,5 @@
 <?php
-// Dayvu: receives anonymous usage statistics. Copyright (C) 2026 Mahdi Kazemiesfahani. AGPL-3.0-or-later.
+// Dayvu: receives anonymous usage statistics. Copyright (C) 2026 Mahdi Kazemiesfahani. PolyForm-Shield-1.0.0.
 // Accepts only the fields listed in CalendarWidget/Telemetry.cs (and the uninstaller's reason ticks), each strictly
 // validated; anything else is dropped. Stores no IP address.
 declare(strict_types=1);

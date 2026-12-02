@@ -1,6 +1,6 @@
 # Dayvu
 # Copyright (C) 2026 Mahdi Kazemiesfahani
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Shield-1.0.0
 #
 # Signs files with Azure Artifact Signing (account mkazemiesigning, profile widgetsigning).
 # Needs the Artifact Signing Client Tools, the Windows SDK SignTool and a current `az login`.

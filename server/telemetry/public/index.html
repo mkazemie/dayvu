@@ -16,6 +16,6 @@
 <li>Users: the installer's checkbox, or Settings → General → Anonymous usage statistics. Switching off sends one last anonymous "off" signal, then nothing.</li>
 <li>IT, for every PC: registry policy <code>HKLM\Software\Policies\Dayvu</code>, DWORD <code>DisableTelemetry</code> = <code>1</code> (nothing is sent at all). Windows' own diagnostic-data policy set to 0 ("Security") is honoured too. Silent installs: <code>/MERGETASKS="!usagestats"</code>. <code>DisableUpdateCheck</code> = <code>1</code> also stops the daily update check and the occasional news; <code>DisableNews</code> = <code>1</code> stops only the news.</li>
 </ul>
-<p>The app's code and this endpoint's code are open source: <a href="https://github.com/mkazemie/dayvu">github.com/mkazemie/dayvu</a> (<code>CalendarWidget/Telemetry.cs</code>, <code>server/telemetry/</code>).</p>
+<p>The app's code and this endpoint's code are public: <a href="https://github.com/mkazemie/dayvu">github.com/mkazemie/dayvu</a> (<code>CalendarWidget/Telemetry.cs</code>, <code>server/telemetry/</code>).</p>
 </body>
 </html>

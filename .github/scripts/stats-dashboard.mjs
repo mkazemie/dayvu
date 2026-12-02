@@ -1,6 +1,6 @@
 // Dayvu
 // Copyright (C) 2026 Mahdi Kazemiesfahani
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Shield-1.0.0
 //
 // Builds the data for the private stats page (docs/stats/). Reads the CSV snapshots
 // in the current directory (the "stats" branch), adds the website numbers from

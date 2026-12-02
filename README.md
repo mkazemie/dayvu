@@ -111,9 +111,13 @@ Dayvu is free and always will be. If it earns a permanent spot on your desktop, 
 
 © 2026 Mahdi Kazemiesfahani.
 
-Dayvu is free and open source under the **[GNU Affero General Public License v3.0](LICENSE)**. You may use, study, modify, and share it — as long as you keep it open source under the same license and credit the author.
+Dayvu is free to use, and its source code is public under the **[PolyForm Shield License 1.0.0](LICENSE)**. You may use it, read the code, change it and share it, as long as you don't offer a product that competes with Dayvu.
 
-**Building it into a proprietary or commercial product** (or any closed-source derivative)? The AGPL requires you to either release your product's full source under the AGPL, or obtain a separate commercial license. To discuss commercial licensing, reach out:
+Required Notice: Copyright (C) 2026 Mahdi Kazemiesfahani (https://dayvu.app)
+
+Versions up to and including 1.7.0 were released under the GNU AGPL-3.0 and stay available under it (see the [`v1.7.0` tag](https://github.com/mkazemie/dayvu/tree/v1.7.0)).
+
+**Want to use the code in a product of your own?** That needs a separate commercial license. To discuss it, reach out:
 
 📧 **Mahdi Kazemiesfahani — [m.kazemi.esfahani@gmail.com](mailto:m.kazemi.esfahani@gmail.com)**
 
