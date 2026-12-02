@@ -103,7 +103,7 @@ Dayvu is free and always will be. If it earns a permanent spot on your desktop, 
 
 <div align="center">
 
-**[☕ Donate via PayPal](https://paypal.me/MahdiKazemiesfahani)** · [Other ways to help](https://dayvu.app/support/)
+**[☕ Support on Ko-fi](https://ko-fi.com/mkazemie)** · [Donate via PayPal](https://paypal.me/MahdiKazemiesfahani) · [Other ways to help](https://dayvu.app/support/)
 
 </div>
 
