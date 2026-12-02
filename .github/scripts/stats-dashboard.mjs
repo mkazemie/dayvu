@@ -92,13 +92,23 @@ async function goatcounter() {
     }
   }
 
-  const total = await tryGet('stats/total', Math.max(...RANGES));
-  const result = {
-    daily: (total?.stats || []).map(s => ({ date: s.day, visits: s.daily })),
-    ranges: {},
-  };
+  const result = { daily: [], ranges: {} };
   for (const days of RANGES) {
     const hits = await tryGet('stats/hits', days, '&limit=100');
+    // visits per day = the page rows (not events) of the longest range, added up by day.
+    // (stats/total answered 404 and gives no per-day list anyway.)
+    if (days === Math.max(...RANGES) && hits) {
+      const byDay = new Map();
+      for (const h of hits.hits || []) {
+        if (h.event) continue;
+        for (const s of h.stats || []) {
+          const n = s.daily ?? (s.hourly || []).reduce((x, y) => x + y, 0);
+          byDay.set(s.day, (byDay.get(s.day) || 0) + n);
+        }
+      }
+      result.daily = [...byDay].sort().map(([date, visits]) => ({ date, visits }));
+      console.log(`GoatCounter: visits per day for ${result.daily.length} days`);
+    }
     const locations = await tryGet('stats/locations', days, '&limit=20');
     const referrers = await tryGet('stats/toprefs', days, '&limit=20');
     const campaigns = await tryGet('stats/campaigns', days, '&limit=20');  // links tagged ?utm_campaign=…
