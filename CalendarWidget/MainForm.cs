@@ -77,11 +77,12 @@ public class MainForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         Bounds = InitialBounds();
-        // a new install opens filling the screen: a calendar wants the room, and people did
-        // not find how to make the small default window bigger. Later starts keep what the
-        // user left (OnLoad maximizes; the bounds above are what "restore" returns to).
+        // a new install opens filling the screen (a calendar wants the room, and people did
+        // not find how to make the small default window bigger) with the look most people
+        // end up choosing. Later starts keep what the user left (OnLoad maximizes; the
+        // bounds above are what "restore" returns to).
         if (firstRun)
-            settings.Maximized = true;
+            settings.ApplyNewInstallDefaults();
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { /* keep default */ }
 
         // the bar is a separate owned window floating over the form's top edge; the padding
@@ -876,9 +877,19 @@ public class MainForm : Form
                 boundsBeforeAttach.Width, boundsBeforeAttach.Height, NativeMethods.SWP_NOZORDER_NOACTIVATE);
             ApplyPadding();
             titleBar.Reposition();
+            ReapplyOpacity();
             NativeMethods.SetRedraw(Handle, true);
             NativeMethods.RepaintAll(Handle);
         });
+    }
+
+    // the reparent left the transparency set but not applied (NativeMethods.ReapplyAlpha):
+    // a new install, which starts behind the icons, showed a solid calendar until the
+    // slider in Settings was moved
+    private void ReapplyOpacity()
+    {
+        if (Opacity < 1.0)
+            NativeMethods.ReapplyAlpha(Handle, (byte)Math.Round(Opacity * 255));
     }
 
     private void DetachFromDesktop()

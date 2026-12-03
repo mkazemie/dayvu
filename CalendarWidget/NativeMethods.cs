@@ -324,6 +324,23 @@ internal static class NativeMethods
         DwmSetWindowAttribute(hwnd, 33, ref pref, sizeof(int));  // DWMWA_WINDOW_CORNER_PREFERENCE
     }
 
+    [DllImport("user32.dll")]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint key, byte alpha, uint flags);
+
+    /// <summary>
+    /// Give a layered window its alpha again. Moving a window under another parent (the
+    /// desktop's WorkerW) keeps the layered style and even the stored value, but Windows
+    /// stops applying it until it CHANGES: the widget stood there fully solid, and setting
+    /// the same value again is ignored (measured on screen pixels). So set a neighbouring
+    /// value first, then the real one.
+    /// </summary>
+    public static void ReapplyAlpha(IntPtr hwnd, byte alpha)
+    {
+        const uint LWA_ALPHA = 0x2;
+        SetLayeredWindowAttributes(hwnd, 0, (byte)(alpha > 0 ? alpha - 1 : 1), LWA_ALPHA);
+        SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+    }
+
     /// <summary>
     /// Windows 11 draws a thin outline and rounded corners around every top-level window,
     /// following the window's rectangle even where a Region clips its content away. Off for

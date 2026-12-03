@@ -19,6 +19,20 @@ public class AppSettings
         set => Transparency = (int)Math.Round(255 * (100 - Math.Clamp(value, 0, 95)) / 100.0);
     }
 
+    /// <summary>
+    /// How a NEW install starts (Martin, 2026-12-02): filling the screen, behind the desktop
+    /// icons, a quarter-wide shadow on the left where the icons usually are, 10 % see-through.
+    /// Set by MainForm on the first run only, not as property defaults: those would also reach
+    /// an existing install whose older settings file lacks one of the keys.
+    /// </summary>
+    public void ApplyNewInstallDefaults()
+    {
+        Maximized = true;
+        BehindDesktopIcons = true;
+        EdgeShadowLeftPercent = 25;
+        TransparencyPercent = 10;
+    }
+
     // widget mode sits behind the desktop icons (live-wallpaper style, WorkerW reparenting)
     public bool BehindDesktopIcons { get; set; }
 
