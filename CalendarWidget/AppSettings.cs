@@ -93,6 +93,10 @@ public class AppSettings
     public int WinW { get; set; }
     public int WinH { get; set; }
 
+    // the window fills its screen (maximized). New installs start that way; WinX..WinH then
+    // hold the size it returns to when restored
+    public bool Maximized { get; set; }
+
     public static string DataFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CalendarWidget");
 

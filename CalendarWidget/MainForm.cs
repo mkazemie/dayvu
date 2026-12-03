@@ -77,6 +77,11 @@ public class MainForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         Bounds = InitialBounds();
+        // a new install opens filling the screen: a calendar wants the room, and people did
+        // not find how to make the small default window bigger. Later starts keep what the
+        // user left (OnLoad maximizes; the bounds above are what "restore" returns to).
+        if (firstRun)
+            settings.Maximized = true;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { /* keep default */ }
 
         // the bar is a separate owned window floating over the form's top edge; the padding
@@ -329,6 +334,8 @@ public class MainForm : Form
 
         // first run: stay interactive so the user can sign in to Google;
         // afterwards the widget always starts in click-through mode
+        if (settings.Maximized)
+            WindowState = FormWindowState.Maximized;  // on the screen the saved bounds are on
         SetClickThrough(!firstRun);
         if (firstRun)
         {
@@ -1379,7 +1386,10 @@ public class MainForm : Form
 
     private void SaveBounds()
     {
-        if (WindowState != FormWindowState.Normal)
+        // behind the desktop icons a maximized window is a normal one sized to the screen
+        // (AttachToDesktop), so there the answer is what it was before attaching
+        settings.Maximized = attachedToDesktop ? maximizedBeforeAttach : WindowState == FormWindowState.Maximized;
+        if (attachedToDesktop || WindowState != FormWindowState.Normal)
             return;
         settings.WinX = Bounds.X;
         settings.WinY = Bounds.Y;
@@ -1392,8 +1402,7 @@ public class MainForm : Form
         hoverPoll.Stop();
         // while attached, Bounds are WorkerW-relative and the window can't have moved
         // since attach anyway — the entering-widget-mode SaveBounds already captured them
-        if (isClickThrough && !attachedToDesktop)
-            SaveBounds();
+        SaveBounds();  // interactive mode included: its size and maximized state count too
         settings.Save();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
