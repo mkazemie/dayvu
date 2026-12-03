@@ -88,7 +88,6 @@ public class SettingsForm : Form
     private readonly LinkLabel lnkLicense = new() { LinkBehavior = LinkBehavior.HoverUnderline, Visible = false };  // free trial / licence line
     private bool hasLicenseLine;
     private readonly LinkLabel lnkAbout = new() { LinkBehavior = LinkBehavior.HoverUnderline };
-    private readonly Button btnDonate;
     private readonly Button btnExit;
 
     // painted in OnPaint: card backgrounds and the dividers between rows
@@ -211,9 +210,6 @@ public class SettingsForm : Form
         };
         main.LicenseChanged += (_, _) => RefreshLicense();
         RefreshLicense();
-        // the page, not a payment provider: what is behind it can change without a new release
-        btnDonate = ActionButton("♥  Support Dayvu");
-        btnDonate.Click += (_, _) => OpenUrl("https://dayvu.app/support/?utm_source=app&utm_campaign=settings-support");
         btnExit = ActionButton("Quit Dayvu");
         btnExit.Click += (_, _) => Application.Exit();
 
@@ -223,7 +219,7 @@ public class SettingsForm : Form
             hBehaviour, tBehind, dBehind, swBehind, tShowDesktop, dShowDesktop, swShowDesktop, tMove, dMove, swMove,
             hTray, tCorner, dCorner, swCorner, cmbCorner, tTrayDate, dTrayDate, swTrayDate, tNews, dNews, swNews,
             hGeneral, tStartup, dStartup, swStartup, tStats, dStats, swStats, tAccount, dAccount, btnAccount,
-            lnkNews, lnkLicense, lnkAbout, btnDonate, btnExit]);
+            lnkNews, lnkLicense, lnkAbout, btnExit]);
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         ApplyPalette();
@@ -264,7 +260,7 @@ public class SettingsForm : Form
         foreach (Control c in Controls)
         {
             bool onCard = c is not Label || !(c == hLook || c == hBehaviour || c == hTray || c == hGeneral || c == lblTip);
-            if (c == lnkNews || c == lnkLicense || c == lnkAbout || c == btnDonate || c == btnExit)
+            if (c == lnkNews || c == lnkLicense || c == lnkAbout || c == btnExit)
                 onCard = false;
             c.BackColor = onCard ? p.Card : p.Back;
             c.ForeColor = p.Fore;
@@ -291,7 +287,7 @@ public class SettingsForm : Form
         cmbCorner.BackColor = p.Card;
         cmbCorner.ForeColor = p.Fore;
 
-        foreach (var b in new[] { btnAccount, btnDonate, btnExit })
+        foreach (var b in new[] { btnAccount, btnExit })
         {
             b.BackColor = b == btnAccount ? p.Card : p.Back;
             b.ForeColor = p.Fore;
@@ -299,7 +295,6 @@ public class SettingsForm : Form
             b.FlatAppearance.MouseOverBackColor = p.ButtonHover;
             b.FlatAppearance.MouseDownBackColor = p.ButtonHover;
         }
-        btnDonate.ForeColor = p.Heart;
 
         lnkAbout.ForeColor = p.Muted;
         lnkAbout.LinkColor = lnkAbout.VisitedLinkColor = p.Accent;
@@ -478,11 +473,10 @@ public class SettingsForm : Form
         if (hasLicenseLine)
             footY = Place(lnkLicense, margin + S(2), footY, S(LogicalWidth) - 2 * margin - S(4)) + S(14);
 
-        // footer: version / update / report on the left, support and quit on the right
-        int exitW = S(112), donateW = S(150);
+        // footer: version / update / report on the left, quit on the right
+        int exitW = S(112);
         btnExit.SetBounds(S(LogicalWidth) - margin - exitW, footY, exitW, bh);
-        btnDonate.SetBounds(btnExit.Left - S(10) - donateW, footY, donateW, bh);
-        int aboutW = btnDonate.Left - S(12) - margin;
+        int aboutW = btnExit.Left - S(12) - margin;
         int aboutH = lnkAbout.GetPreferredSize(new Size(aboutW, 0)).Height;
         lnkAbout.SetBounds(margin, footY + (bh - aboutH) / 2, aboutW, aboutH);
 
