@@ -26,7 +26,6 @@ public class MainForm : Form
     private readonly HoverPanel hoverPanel;
     private readonly TitleBar titleBar;
     private SettingsForm? settingsForm;
-    private WebView2? stripBackdrop;      // the strip's color behind the desktop icons: see EnsureStripBackdrop
 
     private Theme theme;                  // chrome colors, following the calendar page's background
     private bool isClickThrough;
@@ -43,6 +42,8 @@ public class MainForm : Form
     private Rectangle normalBoundsBeforeAttach;  // the pre-maximize rect to give back to RestoreBounds
     private readonly HashSet<IntPtr> clickThroughApplied = [];  // windows WE made transparent
     private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 60_000 };  // first check a minute after start
+    private DateTime lastUpdateAnswerUtc;  // when a check last got an answer (MinValue: not since start)
+    private bool checkingForUpdate;
     private UpdateChecker.Release? availableUpdate;
     private readonly System.Windows.Forms.Timer displaySettle = new() { Interval = 1500 };  // snap-back after monitors settle
     private readonly System.Windows.Forms.Timer dateTimer = new() { Interval = 60_000 };    // tray date icon rollover
@@ -86,6 +87,7 @@ public class MainForm : Form
         {
             ApplyPadding();
             titleBar.Reposition();
+            ApplyEdgeShadows();  // the corner blend follows the buttons' size
         };
         ApplyPadding();
         Controls.Add(webView);
@@ -102,7 +104,10 @@ public class MainForm : Form
 
         updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
         if (!Telemetry.UpdateCheckDisabledByPolicy)
+        {
             updateTimer.Start();
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        }
 
         // anonymous usage statistics: at most one ping per day (Telemetry.cs lists what is sent)
         Telemetry.Init(settings);
@@ -130,25 +135,63 @@ public class MainForm : Form
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
-    // once a minute after start, then daily; a newer version is announced once in the tray
-    // and stays offered in Settings
+    // A minute after start, then once a day. The timer ticks hourly and a check that got no
+    // answer (no network yet at login, VPN, proxy) simply runs again on the next tick, where
+    // it used to wait a whole day. The day is counted on the clock, so sleep counts too.
+    // A newer version is announced once in the tray and stays offered in Settings, in the
+    // tray menu and in the tray icon's tooltip, for whoever missed the notification.
     private async Task CheckForUpdateAsync()
     {
-        updateTimer.Interval = (int)TimeSpan.FromHours(24).TotalMilliseconds;
-        var release = await UpdateChecker.CheckAsync();
-        if (release is not null && release != availableUpdate)
+        updateTimer.Interval = (int)TimeSpan.FromHours(1).TotalMilliseconds;
+        if (checkingForUpdate || shuttingDown || DateTime.UtcNow - lastUpdateAnswerUtc < TimeSpan.FromHours(23))
+            return;
+        checkingForUpdate = true;
+        try
         {
-            availableUpdate = release;
-            AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
-            if (settings.NotifiedVersion != release.Version.ToString())
+            var result = await UpdateChecker.CheckAsync();
+            if (IsDisposed || shuttingDown)
+                return;
+            if (result.Answered)
+                lastUpdateAnswerUtc = DateTime.UtcNow;
+            if (result.Newer is { } release && release != availableUpdate)
             {
-                settings.NotifiedVersion = release.Version.ToString();
-                settings.Save();
-                ShowBalloon("Update available", $"Dayvu {release.Version} is out. Open Settings to download it.", ShowSettings);
-                return;  // one notification at a time: news waits for tomorrow's check
+                availableUpdate = release;
+                tray.Text = $"Dayvu (update available: {release.Version})";
+                AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
+                if (settings.NotifiedVersion != release.Version.ToString())
+                {
+                    settings.NotifiedVersion = release.Version.ToString();
+                    settings.Save();
+                    ShowBalloon("Update available", $"Dayvu {release.Version} is out. Open Settings to download it.", ShowSettings);
+                    return;  // one notification at a time: news waits for the next check
+                }
             }
+            await CheckForNewsAsync();
         }
-        await CheckForNewsAsync();
+        finally
+        {
+            checkingForUpdate = false;
+        }
+    }
+
+    // back from sleep: the network needs a moment, then look right away instead of waiting
+    // for the next hourly tick (a laptop that only ever sleeps would otherwise check late)
+    private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != Microsoft.Win32.PowerModes.Resume || IsDisposed || !IsHandleCreated)
+            return;
+        BeginInvoke(() =>  // raised on a system thread
+        {
+            updateTimer.Stop();
+            updateTimer.Interval = 120_000;
+            updateTimer.Start();
+        });
+    }
+
+    private void OpenUpdatePage()
+    {
+        if (availableUpdate is { } update)
+            SettingsForm.OpenUrl(update.PageUrl);
     }
 
     // occasional news from dayvu.app, with the daily update check. News.cs holds the limits
@@ -255,67 +298,21 @@ public class MainForm : Form
     }
 
     /// <summary>
-    /// The title bar's strip on top; in interactive mode also a thin side/bottom frame that
-    /// doubles as resize grips (see WM_NCHITTEST). Scaled to the current DPI.
+    /// Interactive mode: the title bar's strip on top and a thin side/bottom frame that
+    /// doubles as resize grips (see WM_NCHITTEST), scaled to the current DPI. Widget mode
+    /// reserves nothing: the calendar fills the window and the bar is only its buttons,
+    /// floating over the top right corner (the page blends them in: ApplyEdgeShadows).
+    /// A full-width strip there read as a line across the top of the desktop.
     /// </summary>
     private Padding ModePadding()
     {
-        int bar = TitleBarShown ? titleBar.BarHeight : 0;
         if (isClickThrough)
-            return new Padding(0, bar, 0, 0);
+            return Padding.Empty;
         int frame = LogicalToDeviceUnits(6);
-        return new Padding(frame, bar, frame, frame);
+        return new Padding(frame, titleBar.BarHeight, frame, frame);
     }
 
-    private void ApplyPadding()
-    {
-        Padding = ModePadding();
-        stripBackdrop?.SetBounds(0, 0, ClientSize.Width, Padding.Top);  // fills the reserved strip exactly
-    }
-
-    /// <summary>
-    /// Behind the desktop icons only DirectComposition content shows: on current Windows 11
-    /// the desktop window (Progman) has no GDI surface (WS_EX_NOREDIRECTIONBITMAP), so inside
-    /// the WorkerW nothing GDI-painted is visible — not even in a layered child — and the
-    /// strip beside the title bar's buttons (this form's BackColor) shows the wallpaper
-    /// instead. A WebView2 that never navigates renders only its DefaultBackgroundColor,
-    /// through DirectComposition like the calendar, so it fills the strip in the theme color,
-    /// takes the widget's opacity and sits under the icons. It costs one small renderer
-    /// process, so it's created on the first attach only, then kept (elsewhere it looks
-    /// identical to the painted strip).
-    /// </summary>
-    private async void EnsureStripBackdrop()
-    {
-        var env = webView.CoreWebView2?.Environment;
-        if (stripBackdrop is not null || env is null)
-            return;  // no environment yet: OnLoad calls again once the calendar's WebView is up
-        stripBackdrop = new WebView2
-        {
-            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-            DefaultBackgroundColor = theme.Back,
-            TabStop = false,
-        };
-        Controls.Add(stripBackdrop);
-        ApplyPadding();
-        try
-        {
-            await stripBackdrop.EnsureCoreWebView2Async(env);
-        }
-        catch (Exception)
-        {
-            // purely cosmetic: without it the strip just shows the wallpaper; retry on next attach
-            Controls.Remove(stripBackdrop);
-            stripBackdrop.Dispose();
-            stripBackdrop = null;
-            return;
-        }
-        // its Chrome windows were created just now: make them click-through like the rest
-        if (isClickThrough)
-        {
-            NativeMethods.EnableClickThrough(Handle, clickThroughApplied);
-            styleBurst = 20;
-        }
-    }
+    private void ApplyPadding() => Padding = ModePadding();
 
     protected override async void OnLoad(EventArgs e)
     {
@@ -350,14 +347,15 @@ public class MainForm : Form
             webView.CoreWebView2.ScriptDialogOpening += OnScriptDialog;
             await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(ThemeProbeScript);
             webView.CoreWebView2.DOMContentLoaded += (_, _) => ApplyEdgeShadows();
+            // again once the page has finished: Google's header (moved aside for the corner
+            // buttons) may not exist yet at DOMContentLoaded
+            webView.CoreWebView2.NavigationCompleted += (_, _) => ApplyEdgeShadows();
             webView.CoreWebView2.ProcessFailed += OnProcessFailed;
             webView.CoreWebView2.Navigate(CalendarUrl);
 
             // WebView2's child windows didn't exist during the startup toggle; cover them now
             if (isClickThrough)
                 NativeMethods.EnableClickThrough(Handle, clickThroughApplied);
-            if (attachedToDesktop)
-                EnsureStripBackdrop();  // the startup attach ran before there was a WebView2 environment
         }
         catch (Exception ex)
         {
@@ -729,10 +727,9 @@ public class MainForm : Form
     {
         BackColor = theme.Back;                     // the strip beside the bar's buttons + the resize frame
         webView.DefaultBackgroundColor = theme.Back;  // shown while a page loads: no off-theme flash
-        if (stripBackdrop is not null)
-            stripBackdrop.DefaultBackgroundColor = theme.Back;  // the same strip, behind the desktop icons
         titleBar.ApplyTheme(theme);
         hoverPanel.ApplyTheme(theme);
+        ApplyEdgeShadows();  // the corner blend is drawn in the theme color
     }
 
     // ---------------- edge shadows (icon backdrop) ----------------
@@ -756,6 +753,12 @@ public class MainForm : Form
         bool widgetLook = isClickThrough || previewLook;
         int left = widgetLook ? Math.Clamp(settings.EdgeShadowLeftPercent, 0, 100) : 0;
         int right = widgetLook ? Math.Clamp(settings.EdgeShadowRightPercent, 0, 100) : 0;
+        // widget mode with the bar shown: the bar is just its buttons over the page's top right
+        // corner. A patch of the theme color under them with a soft glow of the same color
+        // around it lets the buttons fade into the calendar instead of ending in a hard box.
+        bool corner = isClickThrough && settings.ShowTitleBar;
+        int cornerW = corner ? titleBar.WidgetButtonsWidth : 0, cornerH = corner ? titleBar.BarHeight : 0;
+        string cornerColor = $"rgb({theme.Back.R},{theme.Back.G},{theme.Back.B})";
         // style via CSSOM properties (not a <style> tag or style attribute): Google's CSP allows it
         _ = webView.CoreWebView2.ExecuteScriptAsync($$"""
             (() => {
@@ -775,6 +778,29 @@ public class MainForm : Form
               };
               shade('cw-shadow-left', 'left', {{left}});
               shade('cw-shadow-right', 'right', {{right}});
+
+              // sizes arrive in screen pixels; the page counts in CSS pixels (scale and zoom)
+              const w = {{cornerW}} / devicePixelRatio, h = {{cornerH}} / devicePixelRatio;
+              // Google's header keeps the account picture and the apps button in that corner:
+              // move them left of our buttons. If Google renames the header nothing happens
+              // and the buttons simply cover them, as the patch below is opaque.
+              const bar = document.querySelector('#gb') || document.querySelector('header[role="banner"]');
+              if (bar) {
+                bar.style.boxSizing = w ? 'border-box' : '';
+                bar.style.paddingRight = w ? w + 'px' : '';
+              }
+              let c = document.getElementById('cw-corner');
+              if (!w) { c?.remove(); return; }
+              if (!c) {
+                c = document.createElement('div');
+                c.id = 'cw-corner';
+                document.documentElement.appendChild(c);
+              }
+              Object.assign(c.style, {
+                position: 'fixed', top: '0', right: '0', width: w + 'px', height: h + 'px',
+                pointerEvents: 'none', zIndex: '2147483647', background: '{{cornerColor}}',
+                boxShadow: `0 0 ${h * 0.7}px ${h * 0.35}px {{cornerColor}}`,
+              });
             })();
             """);
     }
@@ -823,7 +849,6 @@ public class MainForm : Form
             boundsBeforeAttach.Width, boundsBeforeAttach.Height, NativeMethods.SWP_NOZORDER_NOACTIVATE);
         attachedToDesktop = true;
         attachedWorkerW = workerW;
-        EnsureStripBackdrop();  // the painted strip is invisible from here on
 
         // reparenting swaps the DPI context to the primary monitor's: WebView2 re-zooms
         // and WinForms may rescale layout. After the DPI messages drain, compensate the
@@ -1135,11 +1160,16 @@ public class MainForm : Form
         // the news message on offer, if any (News.cs): shown at the top until it is opened
         var news = new ToolStripMenuItem("", null, (_, _) => OpenNews()) { Visible = false };
         var newsLine = new ToolStripSeparator { Visible = false };
-        menu.Items.AddRange([news, newsLine, widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
+        // a newer version, if the daily check found one: stays here until it is installed
+        var update = new ToolStripMenuItem("", null, (_, _) => OpenUpdatePage()) { Visible = false };
+        var updateLine = new ToolStripSeparator { Visible = false };
+        menu.Items.AddRange([update, updateLine, news, newsLine, widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add("Exit", null, (_, _) => Application.Exit());
         menu.Opening += (_, _) =>
         {
+            update.Visible = updateLine.Visible = availableUpdate is not null;
+            update.Text = availableUpdate is null ? "" : $"Update available: Dayvu {availableUpdate.Version}";
             var item = CurrentNews;
             news.Visible = newsLine.Visible = item is not null;
             news.Text = item is null ? "" : "News: " + item.Title.Replace("&", "&&");
@@ -1191,6 +1221,7 @@ public class MainForm : Form
             return;
         settings.ShowTitleBar = show;
         UpdateTitleBarVisibility();
+        ApplyEdgeShadows();  // the corner blend comes and goes with the buttons
         titleBar.Reposition();
         OptionChanged();
     }
@@ -1366,6 +1397,7 @@ public class MainForm : Form
         settings.Save();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         tray.Visible = false;
         tray.Dispose();
         TrayDateIcon.Free(dateIcon);

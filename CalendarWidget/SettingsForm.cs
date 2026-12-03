@@ -624,7 +624,7 @@ public class SettingsForm : Form
             LayoutForDpi(DeviceDpi);  // the line appears or goes: the footer moves
     }
 
-    private static void OpenUrl(string url)
+    internal static void OpenUrl(string url)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
         catch { /* no default browser */ }

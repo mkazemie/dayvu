@@ -44,6 +44,9 @@ public class TitleBar : Form
     /// <summary>Bar height in pixels at the bar's DPI; the owner reserves a strip this tall.</summary>
     public int BarHeight { get; private set; } = LogicalHeight;
 
+    /// <summary>Width in pixels of what is left of the bar in widget mode: the mode and Settings buttons.</summary>
+    public int WidgetButtonsWidth => 2 * btnW;
+
     /// <summary>Raised when a DPI change resized the bar, so the owner can resize its strip.</summary>
     public event EventHandler? BarHeightChanged;
 
