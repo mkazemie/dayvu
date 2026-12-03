@@ -571,7 +571,7 @@
     const un = app ? app.uninstall : { reasons: [], notes: [] };
     const why = { 'not-needed': "Didn't need it", bug: "Something didn't work", 'sign-in': "Couldn't sign in", look: "Didn't look right",
       'in-the-way': 'Got in the way', 'missing-feature': 'Missing a feature', other: 'Something else',
-      trying: 'Was just trying it', 'other-calendar': 'Uses another calendar', slow: 'Slowed the PC down', reinstall: 'Reinstalling' };
+      trying: 'Was just trying it', price: "Doesn't want to pay", 'other-calendar': 'Uses another calendar', slow: 'Slowed the PC down', reinstall: 'Reinstalling' };
     const whyAll = list => String(list || '').split(',').filter(Boolean).map(r => why[r] || r).join(', ');
     card('app-uninstall', 'Why people uninstalled', 'Reasons ticked in the uninstaller, last 90 days (one count per tick'
         + (un.answers ? '; ' + un.answers + ' answers' : '') + '). Typed notes are in the table.',

@@ -6,7 +6,7 @@
 ; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.8.0"
+#define MyAppVersion "1.8.1"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -280,8 +280,8 @@ var
   I, Y: Integer;
 begin
   // specific answers, each one something that can be acted on; the text line replaces "Something else"
-  Ids := ['trying', 'other-calendar', 'sign-in', 'bug', 'look', 'in-the-way', 'slow', 'missing-feature', 'reinstall'];
-  Texts := ['I was just trying it', 'I use another calendar (Outlook, Apple...)', 'I couldn''t sign in to Google',
+  Ids := ['trying', 'price', 'other-calendar', 'sign-in', 'bug', 'look', 'in-the-way', 'slow', 'missing-feature', 'reinstall'];
+  Texts := ['I was just trying it', 'I don''t want to pay for it', 'I use another calendar (Outlook, Apple...)', 'I couldn''t sign in to Google',
     'Something didn''t work', 'It didn''t look right on my desktop', 'It got in my way', 'It slowed my PC down',
     'A feature I need is missing', 'I''m reinstalling it'];
   // the height is set below, once the rows are laid out
