@@ -54,10 +54,11 @@ public sealed record LicenseStatus(LicenseKind Kind, int TrialDaysLeft = 0, stri
 public static class Licensing
 {
     /// <summary>
-    /// False until Dayvu is sold: no request is made, nothing is shown, nothing is locked.
-    /// For testing before that, HKCU\Software\Dayvu LicensingPreview=1 (DWORD) switches it on.
+    /// On since 1.8.0, the first version that is sold. While false, no request is made, nothing
+    /// is shown and nothing is locked (HKCU\Software\Dayvu LicensingPreview=1 switches it on anyway).
+    /// The server still has the last word: in its "free" mode every copy needs no licence.
     /// </summary>
-    public const bool Released = false;
+    public const bool Released = true;
 
     public const int TrialDays = 30;
     public const int GraceDays = 14;        // a licence is trusted this long after its last successful check
