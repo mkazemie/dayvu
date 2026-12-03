@@ -1,5 +1,5 @@
 {
   "_about": "The latest released version of Dayvu. Read by the app's update check (CalendarWidget/UpdateChecker.cs, 1.7.1+). Change it with every release, after the installer is on GitHub.",
-  "version": "1.7.0",
-  "url": "https://github.com/mkazemie/dayvu/releases/tag/v1.7.0"
+  "version": "1.8.0",
+  "url": "https://github.com/mkazemie/dayvu/releases/tag/v1.8.0"
 }

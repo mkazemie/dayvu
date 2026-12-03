@@ -3,11 +3,11 @@
   "_fields": "id (unique, never reuse), title (max 60 chars), text (max 200), url (https://dayvu.app/... only). Optional conditions: minDays (days since first use), minVersion, maxVersion, from, until (yyyy-MM-dd), percent (share of installs, 1-100).",
   "messages": [
     {
-      "id": "support-2026-12",
-      "title": "Enjoying Dayvu?",
-      "text": "Dayvu is free and built in spare time. If it's useful to you, here are a few ways to help, some of them free.",
-      "url": "https://dayvu.app/support/?utm_source=app&utm_campaign=support-2026-12",
-      "minDays": 30
+      "id": "trial-2027",
+      "title": "The next Dayvu starts a 30-day trial",
+      "text": "From the next version, Dayvu needs a licence after a 30-day free trial. The version you have now stays free: updating is your choice.",
+      "url": "https://dayvu.app/buy/?utm_source=app&utm_campaign=trial-2027",
+      "maxVersion": "1.7.99"
     }
   ]
 }
