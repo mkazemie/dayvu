@@ -72,6 +72,7 @@ public class MainForm : Form
     private DateTime lastLicenseAnswerUtc;
     private bool checkingLicense;
     private bool lockedPageShown;  // the calendar is replaced by the "trial ended" page
+    private bool widgetBeforeLock; // it was in widget mode when that page took over: return to it afterwards
 
     private Action? balloonClick;  // what a click on the tray notification now showing does
     private bool shuttingDown;     // Dayvu is closing or Windows is signing out: the browser going away is expected
@@ -350,11 +351,22 @@ public class MainForm : Form
         lockedPageShown = locked;
         if (locked)
         {
+            widgetBeforeLock |= isClickThrough;
             EnsureInteractive();
+            // leaving widget mode without a click from the user (at start, or when the trial
+            // runs out) can leave the window above its own title bar: put the bar back on
+            // top, now and once the mode switch has settled
+            KeepTitleBarOnTop();
+            BeginInvoke(KeepTitleBarOnTop);
             webView.CoreWebView2.NavigateToString(LockedPage(License.Unchecked));
         }
         else
+        {
             ShowCalendar();
+            if (widgetBeforeLock && !isClickThrough)
+                SetClickThrough(true);  // back to the desktop, as it was before the page took over
+            widgetBeforeLock = false;
+        }
     }
 
     /// <summary>Load the calendar, or the "trial ended" page in its place: every way to the calendar goes through here.</summary>
