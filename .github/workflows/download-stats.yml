@@ -2,9 +2,9 @@
 # Copyright (C) 2026 Mahdi Kazemiesfahani
 # SPDX-License-Identifier: PolyForm-Shield-1.0.0
 #
-# Once a day, record every release asset's download count and the repository's
+# Twice a day, record every release asset's download count and the repository's
 # traffic. GitHub only reports a running download total and keeps traffic for 14
-# days, so these daily snapshots are what turn them into history. Files go to the
+# days, so these snapshots (one row per day) are what turn them into history. Files go to the
 # separate "stats" branch, which keeps main's history free of daily commits:
 #   downloads.csv  cumulative downloads per release asset, one row per asset per day
 #   views.csv      repo page views and unique visitors per day
@@ -21,7 +21,7 @@ name: Download and traffic stats
 
 on:
   schedule:
-    - cron: "23 4 * * *"  # daily 04:23 UTC; off the hour, since top-of-hour runs get delayed
+    - cron: "23 4,16 * * *"  # 04:23 and 16:23 UTC; off the hour, since top-of-hour runs get delayed
   workflow_dispatch:
 
 permissions:
