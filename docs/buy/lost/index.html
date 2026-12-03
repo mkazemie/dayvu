@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost your Dayvu licence key?</title>
+<meta name="description" content="Enter the email address you bought Dayvu with and your licence key is sent to it again.">
+<link rel="canonical" href="https://dayvu.app/buy/lost/">
+<!-- until 1.8.0 is released: reachable, but not listed by search engines (remove this line at launch) -->
+<meta name="robots" content="noindex">
+<meta name="author" content="Mahdi Kazemiesfahani">
+<link rel="icon" type="image/svg+xml" href="../../assets/logo.svg">
+<meta name="theme-color" content="#101116">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dayvu">
+<meta property="og:title" content="Lost your Dayvu licence key?">
+<meta property="og:description" content="Enter the email address you bought Dayvu with and your licence key is sent to it again.">
+<meta property="og:url" content="https://dayvu.app/buy/lost/">
+<meta property="og:image" content="https://dayvu.app/assets/og.png">
+<!-- privacy-friendly visit counting, no cookies: https://mkazemie.goatcounter.com -->
+<script data-goatcounter="https://mkazemie.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style>
+  :root {
+    --bg: #101116; --card: #1b1d24; --text: #e8eaed; --muted: #9aa0a6; --line: #2d3038;
+    --blue: #1a73e8; --blue-soft: #8ab4f8; --green-soft: #81c995;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; line-height: 1.6; }
+  a { color: var(--blue-soft); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--blue-soft); outline-offset: 2px; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 24px; }
+  nav { border-bottom: 1px solid var(--line); }
+  .nav-inner { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+  .nav-brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; }
+  .nav-brand:hover { text-decoration: none; }
+  .nav-brand img { width: 30px; }
+  .nav-back { margin-left: auto; color: var(--muted); font-size: .95rem; }
+  .nav-back:hover { color: var(--text); text-decoration: none; }
+  main { padding: 56px 0 0; }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.2; text-align: center; text-wrap: balance; }
+  .lead { color: var(--muted); text-align: center; max-width: 600px; margin: 14px auto 0; text-wrap: pretty; }
+  .btn { display: inline-block; padding: 12px 26px; border-radius: 26px; font-weight: 600; transition: transform .15s, box-shadow .2s; border: 0; font-family: inherit; font-size: 1rem; cursor: pointer; }
+  .btn:hover { transform: translateY(-2px); text-decoration: none; }
+  .btn-blue { background: var(--blue); color: #fff; box-shadow: 0 4px 18px rgba(26,115,232,.35); }
+  .btn-blue:hover { box-shadow: 0 8px 28px rgba(26,115,232,.5); }
+  .btn-ghost { border: 1px solid var(--line); color: var(--text); padding: 11px 25px; background: transparent; }
+  .btn-ghost:hover { border-color: #4a4f5c; }
+  .small { color: var(--muted); font-size: .85rem; }
+  footer { margin-top: 72px; border-top: 1px solid var(--line); padding: 30px 0 40px; text-align: center; color: var(--muted); font-size: .85rem; }
+  footer p { max-width: 640px; margin: 6px auto; }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:hover { transform: none; } }
+  form { max-width: 480px; margin: 36px auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: grid; gap: 14px; }
+  label { font-weight: 600; }
+  input[type=email] { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  input[type=email]:focus { border-color: var(--blue-soft); outline: none; }
+  #msg { min-height: 1.6em; color: var(--muted); }
+  #msg.ok { color: var(--green-soft); }
+</style>
+</head>
+<body>
+
+<nav aria-label="Main">
+  <div class="wrap nav-inner">
+    <a class="nav-brand" href="https://dayvu.app/"><img src="../../assets/logo.svg" alt="" width="30" height="30"><span>Dayvu</span></a>
+    <a class="nav-back" href="https://dayvu.app/buy/">← Licences</a>
+  </div>
+</nav>
+
+<main>
+  <div class="wrap">
+    <h1>Lost your licence key?</h1>
+    <p class="lead">Enter the email address you bought Dayvu with. If it has a licence, the key is sent to it again.</p>
+
+    <form id="lost">
+      <label for="email">Email address</label>
+      <input type="email" id="email" name="email" autocomplete="email" required>
+      <button class="btn btn-blue" type="submit">Send my key</button>
+      <p id="msg" role="status" aria-live="polite"></p>
+    </form>
+    <p class="small" style="text-align:center;margin-top:18px">The address is used only to look up your key. Still stuck? Write to <a href="mailto:support@dayvu.app">support@dayvu.app</a>.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>© 2026 Mahdi Kazemiesfahani. <a href="https://dayvu.app/terms/">Terms</a> · <a href="https://dayvu.app/buy/lost/">Lost your key?</a> · <a href="mailto:support@dayvu.app">support@dayvu.app</a></p>
+    <p>This is an unofficial, independent project, not affiliated with or endorsed by Google. Google Calendar is a trademark of Google LLC.</p>
+    <p>This site counts visits with <a href="https://www.goatcounter.com">GoatCounter</a>, which uses no cookies.</p>
+  </div>
+</footer>
+
+<script>
+  // asks Dayvu's licence server to send the key(s) again; the answer is the same whether or
+  // not the address has a licence, so nobody can find out who bought one
+  document.getElementById('lost').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var msg = document.getElementById('msg'), button = this.querySelector('button');
+    msg.className = ''; msg.textContent = 'Sending…'; button.disabled = true;
+    try {
+      var r = await fetch('https://t.dayvu.app/license/lost.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: document.getElementById('email').value.trim() }) });
+      if (r.status === 204) { msg.className = 'ok'; msg.textContent = 'Done. If that address has a Dayvu licence, the key is on its way. Check your spam folder too.'; }
+      else if (r.status === 429) msg.textContent = 'Too many tries today. Please try again tomorrow, or write to support@dayvu.app.';
+      else if (r.status === 400) msg.textContent = 'That doesn\'t look like an email address.';
+      else msg.textContent = 'That didn\'t work. Please try again in a few minutes.';
+    } catch (err) { msg.textContent = 'Couldn\'t reach the server. Check your connection and try again.'; }
+    button.disabled = false;
+  });
+</script>
+</body>
+</html>
