@@ -52,8 +52,8 @@
     <rect x="412" y="408" width="146" height="40" rx="20" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.28"/>
     <text x="485" y="434">Light &amp; dark</text>
   </g>
-  <rect x="72" y="478" width="336" height="56" rx="28" fill="#1a73e8"/>
-  <text x="240" y="514" fill="#ffffff" font-size="21" font-weight="600" text-anchor="middle">Free for Windows 10 &amp; 11</text>
+  <rect x="72" y="478" width="396" height="56" rx="28" fill="#1a73e8"/>
+  <text x="270" y="514" fill="#ffffff" font-size="21" font-weight="600" text-anchor="middle">Windows 10 &amp; 11 · free for 30 days</text>
 
   <!-- a crop of the real app (assets/hero.jpg): Google Calendar as the wallpaper, desktop icons on top -->
   <rect x="648" y="80" width="500" height="490" rx="14" fill="#000000" opacity="0.32"/>
