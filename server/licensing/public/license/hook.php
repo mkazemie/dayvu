@@ -23,22 +23,48 @@ try {
     require $file;
 
     $raw = (string)file_get_contents('php://input', false, null, 0, 256 * 1024);
-    $events = hook_read($cfg['hooks'][$p], $raw, function_exists('getallheaders') ? array_change_key_case(getallheaders()) : []);
-    if ($events === null) { http_response_code(401); exit; }
+    $headers = [];
+    foreach ($_SERVER as $k => $v)
+        if (strncmp($k, 'HTTP_', 5) === 0)
+            $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = $v;
+    $events = hook_read($cfg['hooks'][$p], $raw, $headers);
+    if ($events === null) { http_response_code(403); exit; }
+    $id = preg_replace('/[^\w-]/', '', (string)($headers['webhook-id'] ?? ''));
 
     $db = lic_db($cfg);
     foreach ($events as $ev) {
         $ev['provider'] = $p;
         $r = keys_apply($cfg, $db, $ev);
-        if (!$r['ok'] && ($r['error'] ?? '') !== 'unknown ref') { http_response_code(422); exit; }
+        if (!$r['ok']) {
+            // asking again would not help (an event that names no buyer, a plan we don't sell,
+            // an ending for a purchase we never saw): noted for a look by hand, and accepted, so
+            // the provider doesn't switch the endpoint off over it
+            hook_note($p, $id, ($ev['type'] ?? '?') . ' not applied: ' . ($r['error'] ?? '?'));
+            continue;
+        }
         // a new key goes to its buyer; if the mail fails the provider is asked to call again
         // (the same purchase then finds its key and only the mail is retried)
-        if ($r['ok'] && ($ev['type'] ?? '') === 'paid' && !empty($ev['email']) && (!empty($r['new']) || !empty($ev['resend'])))
-            if (!keys_mail($cfg, (string)$ev['email'], [['key' => $r['key'], 'plan' => $ev['plan']]]) && is_array($cfg['mail'] ?? null)) {
+        if (($ev['type'] ?? '') === 'paid' && !empty($ev['email']) && (!empty($r['new']) || !hook_mailed($db, $p, (string)$ev['ref']))) {
+            if (keys_mail($cfg, (string)$ev['email'], [['key' => $r['key'], 'plan' => $ev['plan']]]))
+                $db->prepare('UPDATE lic_keys SET mailed = UTC_TIMESTAMP() WHERE provider = ? AND provider_ref = ?')->execute([$p, $ev['ref']]);
+            elseif (is_array($cfg['mail'] ?? null)) {
+                hook_note($p, $id, 'key email not sent, asked to be called again');
                 http_response_code(503); exit;
             }
+        }
     }
     http_response_code(204);
 } catch (Throwable $e) {
     http_response_code(500);
+}
+
+function hook_mailed(PDO $db, string $provider, string $ref): bool {
+    $q = $db->prepare('SELECT mailed FROM lic_keys WHERE provider = ? AND provider_ref = ?');
+    $q->execute([$provider, $ref]);
+    return $q->fetchColumn() !== null;
+}
+
+/** One line in licensing-hook.log above the web root: when, who, which event, what went wrong. No personal data. */
+function hook_note(string $provider, string $eventId, string $what): void {
+    @file_put_contents(dirname(__DIR__, 2) . '/licensing-hook.log', gmdate('Y-m-d H:i:s') . " $provider $eventId $what\n", FILE_APPEND | LOCK_EX);
 }

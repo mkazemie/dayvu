@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS lic_keys (
   provider_ref VARCHAR(128)   NOT NULL,          -- their id for the purchase / subscription
   created      DATETIME       NOT NULL,
   updated      DATETIME       NOT NULL,
+  mailed       DATETIME       NULL,              -- when the key email went out (NULL: not yet, sent on the next notice)
   UNIQUE KEY k_ref (provider, provider_ref),
   KEY k_email (email_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
