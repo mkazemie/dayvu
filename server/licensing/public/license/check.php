@@ -90,6 +90,19 @@ try {
     }
 
     echo lic_signed($payload, $cfg);
+
+    // the app has its answer; the first request of the day also runs the daily check against
+    // the payment provider (keys.php), which needs no scheduled job this way
+    if (($cfg['provider'] ?? '') === 'own') {
+        require_once __DIR__ . '/keys.php';
+        if (keys_daily_due()) {
+            if (function_exists('litespeed_finish_request')) litespeed_finish_request();
+            elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+            else flush();
+            foreach (keys_reconcile($cfg, $db) as $line)
+                keys_note('daily', 'check', $line);
+        }
+    }
 } catch (Throwable $e) {
     http_response_code(500);   // no details to the caller
 }

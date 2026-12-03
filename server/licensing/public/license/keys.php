@@ -109,6 +109,75 @@ function keys_apply(array $cfg, PDO $db, array $ev): array {
     }
 }
 
+/**
+ * After a 'paid' event was applied: the key goes to its buyer once (when it is new, or when an
+ * earlier attempt to send it failed). False = the mail could not be sent although a mailbox is set up.
+ */
+function keys_deliver(array $cfg, PDO $db, array $ev, array $r): bool {
+    if (($ev['type'] ?? '') !== 'paid' || empty($ev['email']) || empty($r['key']))
+        return true;
+    $q = $db->prepare('SELECT mailed FROM lic_keys WHERE provider = ? AND provider_ref = ?');
+    $q->execute([$ev['provider'], $ev['ref']]);
+    if ($q->fetchColumn() !== null)
+        return true;   // already sent (or no such row)
+    if (keys_mail($cfg, (string)$ev['email'], [['key' => $r['key'], 'plan' => $ev['plan']]])) {
+        $db->prepare('UPDATE lic_keys SET mailed = UTC_TIMESTAMP() WHERE provider = ? AND provider_ref = ?')->execute([$ev['provider'], $ev['ref']]);
+        return true;
+    }
+    return !is_array($cfg['mail'] ?? null);
+}
+
+/**
+ * Once a day, compare with what each payment provider says (its <provider>_reconcile in
+ * hooks/<provider>.php): a purchase whose notice never arrived gets its key now, an ended
+ * subscription is ended here too. Started by the first request of the day (check.php), so it
+ * needs no scheduled job. Returns what it did, for the log.
+ */
+function keys_reconcile(array $cfg, PDO $db): array {
+    $did = [];
+    foreach (($cfg['hooks'] ?? []) as $p => $settings) {
+        $file = __DIR__ . '/hooks/' . $p . '.php';
+        if (!preg_match('/^[a-z0-9_]{1,16}$/', (string)$p) || !is_file($file))
+            continue;
+        require_once $file;
+        $fn = $p . '_reconcile';
+        $events = function_exists($fn) ? $fn($settings) : null;
+        if ($events === null) { $did[] = "$p: no answer"; continue; }
+        $made = 0; $failed = 0;
+        foreach ($events as $ev) {
+            $ev['provider'] = $p;
+            $r = keys_apply($cfg, $db, $ev);
+            if (!$r['ok']) {
+                if (($r['error'] ?? '') !== 'unknown ref') { $failed++; keys_note($p, 'daily-check', ($ev['type'] ?? '?') . ' ' . substr((string)($ev['ref'] ?? ''), 0, 14) . ' not applied: ' . ($r['error'] ?? '?')); }
+                continue;
+            }
+            if (!empty($r['new'])) { $made++; keys_note($p, 'daily-check', 'made the key for ' . substr((string)$ev['ref'], 0, 14) . ' (its notice never arrived)'); }
+            if (!keys_deliver($cfg, $db, $ev, $r))
+                keys_note($p, 'daily-check', 'key email not sent for ' . substr((string)$ev['ref'], 0, 14));
+        }
+        $did[] = "$p: " . count($events) . " looked at, $made made, $failed not applied";
+    }
+    return $did;
+}
+
+/** True once per UTC day, for whoever asks first (a file above the web root remembers the day). */
+function keys_daily_due(): bool {
+    $stamp = dirname(__DIR__, 2) . '/licensing-daily.stamp';
+    $today = gmdate('Y-m-d');
+    $fp = @fopen($stamp, 'c+');
+    if (!$fp || !flock($fp, LOCK_EX | LOCK_NB))
+        return false;
+    $due = trim((string)stream_get_contents($fp)) !== $today;
+    if ($due) { ftruncate($fp, 0); rewind($fp); fwrite($fp, $today); }
+    flock($fp, LOCK_UN); fclose($fp);
+    return $due;
+}
+
+/** One line in licensing-hook.log above the web root: when, who, which event, what happened. No personal data. */
+function keys_note(string $provider, string $eventId, string $what): void {
+    @file_put_contents(dirname(__DIR__, 2) . '/licensing-hook.log', gmdate('Y-m-d H:i:s') . " $provider $eventId $what\n", FILE_APPEND | LOCK_EX);
+}
+
 /** The working keys bought with $email (for "I lost my key"). */
 function keys_for_email(array $cfg, PDO $db, string $email): array {
     $q = $db->prepare("SELECT key_enc, plan FROM lic_keys WHERE email_hash = ? AND status = 'active' ORDER BY id");
