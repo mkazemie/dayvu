@@ -32,8 +32,12 @@ public class TitleBar : Form
     private readonly Label title;
     private readonly Button btnToggle;
     private readonly Button btnMenu;
+    private readonly Button btnMax;
     private readonly Button btnClose;
+    private readonly ToolTip tips = new();
     private Theme theme = Theme.Dark;
+    private bool maximized;
+    private bool allowMove = true;
     private bool clickThrough;
     private int btnW = LogicalBtnW;
 
@@ -45,7 +49,17 @@ public class TitleBar : Form
 
     // the bar must never steal focus from the owner or anything else
     /// <summary>"Allow moving and resizing": off = the bar no longer drags or maximizes the window.</summary>
-    public bool AllowMove { get; set; } = true;
+    public bool AllowMove
+    {
+        get => allowMove;
+        set
+        {
+            if (allowMove == value)
+                return;
+            allowMove = value;
+            LayoutButtons();  // the maximize button comes and goes with it
+        }
+    }
 
     protected override bool ShowWithoutActivation => true;
 
@@ -82,23 +96,26 @@ public class TitleBar : Form
         btnToggle = MakeButton("");  // mouse: toggle click-through
         btnMenu = MakeButton("");    // hamburger: settings
         btnClose = MakeButton("");   // ChromeClose
+        btnMax = MakeButton("");    // ChromeMaximize; ChromeRestore while maximized (Reposition)
         // names for screen readers and UI automation (the glyphs alone say nothing)
         btnToggle.AccessibleName = "Switch between widget and interactive mode";
         btnMenu.AccessibleName = "Settings";
+        btnMax.AccessibleName = "Maximize";
         btnClose.AccessibleName = "Close";
         btnToggle.Click += (_, _) => onToggle();
         btnMenu.Click += (_, _) => onSettings();
+        btnMax.Click += (_, _) => onToggleMaximize();
         btnClose.Click += (_, _) => Application.Exit();
         // Win11 caption style: white glyph on the red hover
         btnClose.MouseEnter += (_, _) => btnClose.ForeColor = Color.White;
         btnClose.MouseLeave += (_, _) => btnClose.ForeColor = theme.Fore;
 
-        var tips = new ToolTip();
         tips.SetToolTip(btnToggle, "Toggle click-through (pass clicks to the desktop or not)");
         tips.SetToolTip(btnMenu, "Settings");
+        tips.SetToolTip(btnMax, "Maximize");
         tips.SetToolTip(btnClose, "Exit widget");
 
-        Controls.AddRange([iconBox, title, btnToggle, btnMenu, btnClose]);
+        Controls.AddRange([iconBox, title, btnToggle, btnMenu, btnMax, btnClose]);
 
         // right-align the buttons whenever the bar resizes with the window
         Resize += (_, _) => LayoutButtons();
@@ -144,7 +161,7 @@ public class TitleBar : Form
         title.Font = titleFont;
         int titleH = title.PreferredHeight;
         title.SetBounds(S(36), (BarHeight - titleH) / 2, title.Width, titleH);
-        foreach (var b in new[] { btnToggle, btnMenu, btnClose })
+        foreach (var b in new[] { btnToggle, btnMenu, btnMax, btnClose })
         {
             b.Font = iconFont;
             b.Size = new Size(btnW, BarHeight);
@@ -162,7 +179,7 @@ public class TitleBar : Form
         theme = t;
         BackColor = t.Back;
         title.ForeColor = t.Fore;
-        foreach (var b in new[] { btnToggle, btnMenu, btnClose })
+        foreach (var b in new[] { btnToggle, btnMenu, btnMax, btnClose })
         {
             b.BackColor = t.Back;
             b.ForeColor = t.Fore;
@@ -186,6 +203,16 @@ public class TitleBar : Form
         var origin = owner.PointToScreen(Point.Empty);
         NativeMethods.SetWindowPos(Handle, IntPtr.Zero, origin.X, origin.Y, owner.ClientSize.Width, BarHeight,
             NativeMethods.SWP_NOZORDER_NOACTIVATE);
+
+        // the button offers the opposite of the window's state (IsZoomed: WindowState lags mid-transition)
+        bool zoomed = NativeMethods.IsZoomed(owner.Handle);
+        if (zoomed != maximized)
+        {
+            maximized = zoomed;
+            btnMax.Text = zoomed ? "" : "";
+            btnMax.AccessibleName = zoomed ? "Restore" : "Maximize";
+            tips.SetToolTip(btnMax, btnMax.AccessibleName);
+        }
     }
 
     /// <summary>
@@ -205,7 +232,11 @@ public class TitleBar : Form
     private void LayoutButtons()
     {
         // decided by mode, not Button.Visible: that reads false until the bar is first shown
-        Button[] shown = clickThrough ? [btnToggle, btnMenu] : [btnToggle, btnMenu, btnClose];
+        // maximize only where the window may be resized: interactive mode with moving allowed
+        Button[] shown = clickThrough ? [btnToggle, btnMenu]
+            : allowMove ? [btnToggle, btnMenu, btnMax, btnClose]
+            : [btnToggle, btnMenu, btnClose];
+        btnMax.Visible = shown.Contains(btnMax);
         int buttonsLeft = Width - shown.Length * btnW;
         for (int i = 0; i < shown.Length; i++)
             shown[i].Location = new Point(buttonsLeft + i * btnW, 0);
