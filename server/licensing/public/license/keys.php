@@ -131,7 +131,9 @@ function keys_mail(array $cfg, string $email, array $keys): bool {
     $body = (count($keys) === 1 ? "Here is your Dayvu licence key:\r\n\r\n    " : "Here are your Dayvu licence keys:\r\n\r\n    ")
           . implode("\r\n    ", $lines)
           . "\r\n\r\nTo use it: open Dayvu's Settings (tray icon), choose \"Enter licence key\" and paste the key."
-          . "\r\nOne key works on up to " . (int)$cfg['max_machines'] . " PCs."
+          . ((int)$cfg['max_machines'] === 1
+                ? "\r\nOne key works on one PC. To move it to another PC, choose \"Remove from this PC\" in Settings first."
+                : "\r\nOne key works on up to " . (int)$cfg['max_machines'] . " PCs.")
           . "\r\n\r\nQuestions? Just reply to this email.\r\n\r\nDayvu\r\nhttps://dayvu.app/\r\n";
     return smtp_send($m, $email, 'Your Dayvu licence key', $body);
 }

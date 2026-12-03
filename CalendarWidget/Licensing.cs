@@ -180,7 +180,7 @@ public static class Licensing
                 s.Save();
                 return null;
             case "limit":
-                return "This key is already in use on other PCs. Remove it from one of them first (Settings there).";
+                return "This key is already in use on another PC. Remove it there first (Settings, \"Remove from this PC\").";
             case "ended":
                 return "This licence has ended. Renew it, then enter the key again.";
             default:
