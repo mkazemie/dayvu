@@ -325,6 +325,19 @@ internal static class NativeMethods
     }
 
     /// <summary>
+    /// Windows 11 draws a thin outline and rounded corners around every top-level window,
+    /// following the window's rectangle even where a Region clips its content away. Off for
+    /// a window that must blend into what is under it; on again restores the system look.
+    /// </summary>
+    public static void SetWindowOutline(IntPtr hwnd, bool show)
+    {
+        int color = show ? unchecked((int)0xFFFFFFFF) : unchecked((int)0xFFFFFFFE);  // DWMWA_COLOR_DEFAULT / _NONE
+        DwmSetWindowAttribute(hwnd, 34, ref color, sizeof(int));  // DWMWA_BORDER_COLOR
+        int pref = show ? 2 : 1;  // DWMWCP_ROUND / DWMWCP_DONOTROUND
+        DwmSetWindowAttribute(hwnd, 33, ref pref, sizeof(int));  // DWMWA_WINDOW_CORNER_PREFERENCE
+    }
+
+    /// <summary>
     /// Light or dark native title bar, and on Windows 11 a caption painted in
     /// <paramref name="caption"/> so the title bar blends into the window's own background.
     /// </summary>

@@ -10,8 +10,8 @@ namespace CalendarWidget;
 /// never subject to the click-through styling applied to the main window's tree — the
 /// controls keep working while the calendar underneath passes clicks to the desktop.
 /// Dragging it forwards a native caption drag to the owner, so Aero Snap works.
-/// In widget mode the window clips itself (Region) to just its buttons: the rest of the
-/// strip shows the main window beneath and passes clicks through like the calendar does.
+/// In widget mode the window shrinks to just its two buttons in the owner's top right corner,
+/// without outline or rounded corners; the calendar page blends them in (MainForm.ApplyEdgeShadows).
 /// Colors follow the calendar's theme (<see cref="ApplyTheme"/>); sizes follow the DPI of
 /// the monitor the bar is on (<see cref="BarHeight"/> changes with it).
 /// </summary>
@@ -135,7 +135,7 @@ public class TitleBar : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        NativeMethods.ApplyRoundedCorners(Handle);
+        NativeMethods.SetWindowOutline(Handle, show: !clickThrough);
         ApplyScale();  // DeviceDpi is the real monitor's only once the handle exists
     }
 
@@ -204,7 +204,12 @@ public class TitleBar : Form
         // track the CLIENT origin, not Bounds: when maximized the window rect overhangs
         // the monitor by the invisible frame, but the client rect stays fully visible
         var origin = owner.PointToScreen(Point.Empty);
-        NativeMethods.SetWindowPos(Handle, IntPtr.Zero, origin.X, origin.Y, owner.ClientSize.Width, BarHeight,
+        // widget mode: the window IS the two buttons, in the owner's top right corner.
+        // Not a full-width window clipped by a Region: Windows 11 still draws that
+        // window's outline along the whole rectangle, a line across the top of the calendar.
+        int width = owner.ClientSize.Width;
+        int w = clickThrough ? Math.Min(WidgetButtonsWidth, width) : width;
+        NativeMethods.SetWindowPos(Handle, IntPtr.Zero, origin.X + width - w, origin.Y, w, BarHeight,
             NativeMethods.SWP_NOZORDER_NOACTIVATE);
 
         // the button offers the opposite of the window's state (IsZoomed: WindowState lags mid-transition)
@@ -220,7 +225,7 @@ public class TitleBar : Form
 
     /// <summary>
     /// Widget mode: tint the mouse icon; hide close; disable drag/maximize; shrink to the
-    /// buttons. The bar always takes the widget's current opacity so it reads as part of
+    /// buttons, with no outline or rounded corners so they blend into the calendar. The bar always takes the widget's current opacity so it reads as part of
     /// the calendar — also in interactive mode while Settings previews a transparency.
     /// </summary>
     public void UpdateState(bool clickThrough, double widgetOpacity)
@@ -228,6 +233,10 @@ public class TitleBar : Form
         this.clickThrough = clickThrough;
         btnToggle.ForeColor = clickThrough ? theme.Accent : theme.Fore;
         btnClose.Visible = !clickThrough;
+        iconBox.Visible = title.Visible = !clickThrough;  // no room, and nothing to say, beside two buttons
+        if (IsHandleCreated)
+            NativeMethods.SetWindowOutline(Handle, show: !clickThrough);
+        Reposition();  // the window's own size changes with the mode
         LayoutButtons();
         Opacity = widgetOpacity;
     }
@@ -245,18 +254,14 @@ public class TitleBar : Form
             shown[i].Location = new Point(buttonsLeft + i * btnW, 0);
         title.Width = Math.Max(0, buttonsLeft - title.Left);
 
-        // widget mode: the window is ONLY its buttons — outside them hit-testing falls
-        // through to whatever is below (the click-through calendar, desktop icons in
-        // live-wallpaper mode). A region, not HTTRANSPARENT: that only forwards clicks to
-        // windows on this thread, never to the desktop.
-        Region = clickThrough
-            ? new Region(new Rectangle(buttonsLeft, 0, shown.Length * btnW, BarHeight))
-            : null;
+        // widget mode: the window is ONLY its buttons (Reposition sizes it to them), so
+        // everything beside them is simply not ours and clicks reach whatever is below:
+        // the click-through calendar, desktop icons in live-wallpaper mode.
     }
 
     private static Button MakeButton(string glyph)
     {
-        var b = new Button
+        var b = new BarButton
         {
             Text = glyph,
             FlatStyle = FlatStyle.Flat,
@@ -265,6 +270,16 @@ public class TitleBar : Form
         };
         b.FlatAppearance.BorderSize = 0;
         return b;
+    }
+
+    /// <summary>
+    /// A flat button that never draws the "this one was clicked last" outline: WinForms
+    /// frames the focused/default button, which left a box around a button of the bar.
+    /// </summary>
+    private sealed class BarButton : Button
+    {
+        protected override bool ShowFocusCues => false;
+        public override void NotifyDefault(bool value) => base.NotifyDefault(false);
     }
 
     private void StartDrag(object? sender, MouseEventArgs e)
