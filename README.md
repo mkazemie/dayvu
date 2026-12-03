@@ -88,7 +88,7 @@ Transparency, live-wallpaper mode, edge shadows, the title bar, Win+D, the posit
 2. **Sign in** to your Google account on first launch.
 3. Hit the **mouse button** in the title bar — your calendar fades into the desktop. Done.
 
-> Works on Windows 11 and Windows 10. Free forever. See what changed in each version in the [release notes](https://github.com/mkazemie/dayvu/releases).
+> Works on Windows 11 and Windows 10. Free to try for 30 days, then it needs a [licence](https://dayvu.app/buy/). See what changed in each version in the [release notes](https://github.com/mkazemie/dayvu/releases).
 
 ## 🔒 Your data
 
@@ -98,13 +98,13 @@ Transparency, live-wallpaper mode, edge shadows, the title bar, Win+D, the posit
 - **A daily update check and occasional news.** The app asks GitHub once a day whether a newer version is out. After the first two weeks it also reads a small news file from dayvu.app, at most one message a month ([`News.cs`](CalendarWidget/News.cs)); switch it off in Settings. Neither request carries anything about you.
 - **For IT admins:** registry policy `HKLM\Software\Policies\Dayvu`, DWORD `DisableTelemetry` = `1` turns statistics off on every PC (nothing is sent at all), and Windows' own diagnostic-data policy at 0 ("Security") is honoured too. `DisableUpdateCheck` = `1` stops the daily update check and the news; `DisableNews` = `1` stops only the news. Silent install without statistics: `DayvuSetup-X.Y.Z.exe /VERYSILENT /MERGETASKS="!usagestats"`.
 
-## ❤️ Support the project
+## 💳 Pricing
 
-Dayvu is free and always will be. If it earns a permanent spot on your desktop, you can fuel its development:
+Dayvu is free to try for 30 days, with everything included and no card needed. After that it needs a licence: $2.99 a month, $19.99 a year, or $49 once.
 
 <div align="center">
 
-**[☕ Support on Ko-fi](https://ko-fi.com/mkazemie)** · [Donate via PayPal](https://paypal.me/MahdiKazemiesfahani) · [Other ways to help](https://dayvu.app/support/)
+**[See the licences](https://dayvu.app/buy/)** · [Terms](https://dayvu.app/terms/)
 
 </div>
 
@@ -112,7 +112,7 @@ Dayvu is free and always will be. If it earns a permanent spot on your desktop, 
 
 © 2026 Mahdi Kazemiesfahani.
 
-Dayvu is free to use, and its source code is public under the **[PolyForm Shield License 1.0.0](LICENSE)**. You may use it, read the code, change it and share it, as long as you don't offer a product that competes with Dayvu.
+Dayvu's source code is public under the **[PolyForm Shield License 1.0.0](LICENSE)**. You may read the code, use it, change it and share it, as long as you don't offer a product that competes with Dayvu. The installer from dayvu.app is a 30-day trial that then needs a licence key ([terms](https://dayvu.app/terms/)).
 
 Required Notice: Copyright (C) 2026 Mahdi Kazemiesfahani (https://dayvu.app)
 
