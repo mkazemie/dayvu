@@ -87,6 +87,26 @@ public class AppSettings
     // the message last shown and not opened yet: stays offered in Settings and the tray menu
     public NewsItem? CurrentNews { get; set; }
 
+    // ---- free trial and licence (see Licensing.cs) ----
+
+    // the licence key in use on this PC, once the user entered one
+    public string? LicenseKey { get; set; }
+
+    // the licence server's last answer and its signature: only what the signature covers is believed
+    public string? LicenseAnswer { get; set; }
+    public string? LicenseAnswerSig { get; set; }
+
+    // UTC date (yyyy-MM-dd) the trial started here, for when the server can't be reached
+    public string? TrialStartDay { get; set; }
+
+    // the latest time seen (the server's, or this PC's clock): the trial never counts backwards
+    public string? LicenseClockUtc { get; set; }
+
+    // "N days left" reminders already shown (the steps in Licensing.ReminderDays), and the
+    // one-time note that this version starts a trial
+    public List<int> TrialRemindersShown { get; set; } = [];
+    public bool TrialIntroShown { get; set; }
+
     // saved window bounds (borderless state); Width == 0 means "not set yet"
     public int WinX { get; set; }
     public int WinY { get; set; }

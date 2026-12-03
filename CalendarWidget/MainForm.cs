@@ -65,6 +65,14 @@ public class MainForm : Form
     public bool NewsEnabled => News.Enabled(settings);
     public event EventHandler? NewsChanged;
 
+    /// <summary>Free trial / licence state (see Licensing.cs); NotNeeded while licensing is not switched on.</summary>
+    public LicenseStatus License { get; private set; } = new(LicenseKind.NotNeeded);
+    public event EventHandler? LicenseChanged;
+    private readonly System.Windows.Forms.Timer licenseTimer = new() { Interval = 20_000 };  // first check 20 s after start
+    private DateTime lastLicenseAnswerUtc;
+    private bool checkingLicense;
+    private bool lockedPageShown;  // the calendar is replaced by the "trial ended" page
+
     private Action? balloonClick;  // what a click on the tray notification now showing does
     private bool shuttingDown;     // Dayvu is closing or Windows is signing out: the browser going away is expected
     private DateTime lastPageReload;
@@ -117,6 +125,15 @@ public class MainForm : Form
         // anonymous usage statistics: at most one ping per day (Telemetry.cs lists what is sent)
         Telemetry.Init(settings);
         News.Init(settings);
+
+        // free trial and licence (Licensing.cs): nothing happens here until licensing is switched on
+        Licensing.Init(settings);
+        License = Licensing.Status(settings);
+        if (Licensing.Active)
+        {
+            licenseTimer.Tick += async (_, _) => await CheckLicenseAsync();
+            licenseTimer.Start();
+        }
 
         // a desktop calendar is only useful if it's there after a restart: new installs start with
         // Windows (Settings > General switches it off). Existing installs keep what they had.
@@ -236,6 +253,146 @@ public class MainForm : Form
             settings.CurrentNews = null;
         OptionChanged();
         NewsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ---------------- free trial and licence ----------------
+
+    // 20 seconds after start, then hourly: asks the licence server once a day (a check with no
+    // answer runs again on the next tick) and re-reads the state every time, so the trial's
+    // last day ends without a restart.
+    private async Task CheckLicenseAsync()
+    {
+        licenseTimer.Interval = (int)TimeSpan.FromHours(1).TotalMilliseconds;
+        if (checkingLicense || shuttingDown)
+            return;
+        checkingLicense = true;
+        try
+        {
+            Licensing.NoteClock(settings);
+            if (DateTime.UtcNow - lastLicenseAnswerUtc >= TimeSpan.FromHours(20) && await Licensing.RefreshAsync(settings))
+                lastLicenseAnswerUtc = DateTime.UtcNow;
+            if (!IsDisposed && !shuttingDown)
+                ApplyLicense(announce: true);
+        }
+        finally
+        {
+            checkingLicense = false;
+        }
+    }
+
+    /// <summary>Re-read the licence state and make the app follow it: Settings, tray, reminders, the locked page.</summary>
+    private void ApplyLicense(bool announce)
+    {
+        var before = License;
+        License = Licensing.Status(settings);
+        if (License != before)
+            LicenseChanged?.Invoke(this, EventArgs.Empty);
+        ShowLockedPage(License.Locked);
+        if (!announce)
+            return;
+        if (License.Kind == LicenseKind.Trial && !settings.TrialIntroShown)
+        {
+            // once, so nobody is surprised later; also for people who updated from a free version
+            settings.TrialIntroShown = true;
+            settings.Save();
+            ShowBalloon("Dayvu free trial", $"You can use Dayvu free for {Days(License.TrialDaysLeft)}. Settings shows how long is left.", ShowSettings);
+        }
+        else if (Licensing.DueReminder(settings, License) is { } left)
+        {
+            ShowBalloon("Dayvu free trial", left == 1
+                ? "Your free trial ends tomorrow. Get a licence to keep your calendar on the desktop."
+                : $"Your free trial ends in {left} days. Get a licence to keep your calendar on the desktop.", OpenBuyPage);
+        }
+    }
+
+    private static string Days(int n) => n == 1 ? "1 day" : n + " days";
+
+    public void OpenBuyPage() => SettingsForm.OpenUrl(Licensing.BuyUrl);
+
+    /// <summary>Ask for a licence key and start using it on this PC.</summary>
+    public async void EnterLicenseKey()
+    {
+        string? key = LicenseKeyDialog.Ask(settingsForm is { Visible: true } ? settingsForm : this);
+        if (key is null)
+            return;
+        string? problem = await Licensing.ActivateAsync(settings, key);
+        if (IsDisposed)
+            return;
+        ApplyLicense(announce: false);
+        if (problem is null)
+            ShowBalloon("Dayvu", "Thank you! Your licence is active on this PC.", null);
+        else
+            MessageBox.Show(settingsForm is { Visible: true } ? settingsForm : this, problem, "Dayvu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    /// <summary>Stop using the licence key on this PC, so it can be moved to another one.</summary>
+    public async void RemoveLicenseKey()
+    {
+        IWin32Window owner = settingsForm is { Visible: true } ? settingsForm : this;
+        if (MessageBox.Show(owner, "Remove the licence key from this PC? You can then use it on another one.", "Dayvu",
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+            return;
+        bool done = await Licensing.ReleaseAsync(settings);
+        if (IsDisposed)
+            return;
+        ApplyLicense(announce: false);
+        if (!done)
+            MessageBox.Show(owner, "Couldn't reach the licence server. Check your internet connection and try again.", "Dayvu",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    // The trial is over: the calendar gives way to a page that says so, with the two ways on.
+    // It needs clicking, so the window goes interactive and widget mode stays off while it shows.
+    private void ShowLockedPage(bool locked)
+    {
+        if (locked == lockedPageShown || webView.CoreWebView2 is null)
+            return;
+        lockedPageShown = locked;
+        if (locked)
+        {
+            EnsureInteractive();
+            webView.CoreWebView2.NavigateToString(LockedPage(License.Unchecked));
+        }
+        else
+            ShowCalendar();
+    }
+
+    /// <summary>Load the calendar, or the "trial ended" page in its place: every way to the calendar goes through here.</summary>
+    private void ShowCalendar()
+    {
+        if (webView.CoreWebView2 is null)
+            return;
+        lockedPageShown = false;
+        if (License.Locked)
+            ShowLockedPage(true);
+        else
+            webView.CoreWebView2.Navigate(CalendarUrl);
+    }
+
+    private string LockedPage(bool couldNotCheck)
+    {
+        string bg = ColorTranslator.ToHtml(theme.Back), fg = ColorTranslator.ToHtml(theme.Fore), accent = ColorTranslator.ToHtml(theme.Accent);
+        string title = couldNotCheck ? "Dayvu couldn't check your licence" : "Your free trial has ended";
+        string text = couldNotCheck
+            ? "Connect this PC to the internet and Dayvu will check again within the hour."
+            : "Get a licence to put your calendar back on the desktop. Already have one? Enter its key.";
+        return $$"""
+            <!doctype html><html><head><meta charset="utf-8"><style>
+            html,body{height:100%;margin:0}
+            body{display:flex;align-items:center;justify-content:center;background:{{bg}};color:{{fg}};
+                 font:16px/1.5 "Segoe UI",system-ui,sans-serif;text-align:center}
+            main{max-width:30em;padding:2em}
+            h1{font-size:1.6em;font-weight:600;margin:0 0 .4em}
+            p{margin:0 0 1.6em;opacity:.8}
+            button{font:inherit;padding:.6em 1.4em;margin:0 .3em .6em;border-radius:6px;cursor:pointer;
+                   border:1px solid {{accent}};background:transparent;color:{{fg}}}
+            button.main{background:{{accent}};color:{{bg}}}
+            </style></head><body><main>
+            <h1>{{title}}</h1><p>{{text}}</p>
+            <button class="main" onclick="chrome.webview.postMessage({license:'buy'})">Get a licence</button>
+            <button onclick="chrome.webview.postMessage({license:'key'})">Enter licence key</button>
+            </main></body></html>
+            """;
     }
 
     private void ShowBalloon(string title, string text, Action? onClick)
@@ -358,7 +515,7 @@ public class MainForm : Form
             // buttons) may not exist yet at DOMContentLoaded
             webView.CoreWebView2.NavigationCompleted += (_, _) => ApplyEdgeShadows();
             webView.CoreWebView2.ProcessFailed += OnProcessFailed;
-            webView.CoreWebView2.Navigate(CalendarUrl);
+            ShowCalendar();
 
             // WebView2's child windows didn't exist during the startup toggle; cover them now
             if (isClickThrough)
@@ -467,7 +624,12 @@ public class MainForm : Form
 
     // ---------------- click-through / interactive ----------------
 
-    public void ToggleClickThrough() => SetClickThrough(!isClickThrough);
+    public void ToggleClickThrough()
+    {
+        if (lockedPageShown && !isClickThrough)
+            return;  // the "trial ended" page needs clicking: no widget mode while it shows
+        SetClickThrough(!isClickThrough);
+    }
 
     private void SetClickThrough(bool enable)
     {
@@ -709,6 +871,16 @@ public class MainForm : Form
         try
         {
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            // {"license":"buy"|"key"} from the "trial ended" page's two buttons (LockedPage)
+            if (lockedPageShown && doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("license", out var want) && want.ValueKind == JsonValueKind.String)
+            {
+                if (want.GetString() == "buy")
+                    OpenBuyPage();
+                else if (want.GetString() == "key")
+                    BeginInvoke(EnterLicenseKey);  // a dialog: not from inside the message handler
+                return;
+            }
             if (doc.RootElement.TryGetProperty("theme", out var rgb) && rgb.GetArrayLength() == 3)
                 SetTheme(Theme.FromBackground(Color.FromArgb(Channel(rgb[0]), Channel(rgb[1]), Channel(rgb[2]))));
         }
@@ -1121,7 +1293,7 @@ public class MainForm : Form
             return;
         await webView.CoreWebView2.Profile.ClearBrowsingDataAsync();
         EnsureInteractive();  // show the signed-out page so the user can sign back in
-        webView.CoreWebView2.Navigate(CalendarUrl);
+        ShowCalendar();
     }
 
     /// <summary>
@@ -1135,14 +1307,14 @@ public class MainForm : Form
         EnsureInteractive();
         webView.CoreWebView2.Navigate("https://accounts.google.com/Logout");
         await Task.Delay(2500);  // let the logout round-trip settle before heading back
-        webView.CoreWebView2.Navigate(CalendarUrl);
+        ShowCalendar();
     }
 
     /// <summary>Bring the widget to interactive mode on the calendar page, which redirects to Google sign-in.</summary>
     public void BeginSignIn()
     {
         EnsureInteractive();
-        webView.CoreWebView2?.Navigate(CalendarUrl);
+        ShowCalendar();
     }
 
     private void EnsureInteractive()
@@ -1170,11 +1342,17 @@ public class MainForm : Form
         // a newer version, if the daily check found one: stays here until it is installed
         var update = new ToolStripMenuItem("", null, (_, _) => OpenUpdatePage()) { Visible = false };
         var updateLine = new ToolStripSeparator { Visible = false };
-        menu.Items.AddRange([update, updateLine, news, newsLine, widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
+        // the free trial's days left (opens the buy page); hidden once licensed or when no licence is needed
+        var trial = new ToolStripMenuItem("", null, (_, _) => OpenBuyPage()) { Visible = false };
+        var trialLine = new ToolStripSeparator { Visible = false };
+        menu.Items.AddRange([trial, trialLine, update, updateLine, news, newsLine, widget, new ToolStripSeparator(), behind, bar, move, desk, date, new ToolStripSeparator()]);
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add("Exit", null, (_, _) => Application.Exit());
         menu.Opening += (_, _) =>
         {
+            trial.Visible = trialLine.Visible = License.Kind is LicenseKind.Trial or LicenseKind.Locked;
+            trial.Text = License.Locked ? "Free trial ended: get a licence" : $"Free trial: {Days(License.TrialDaysLeft)} left";
+            widget.Enabled = !lockedPageShown;
             update.Visible = updateLine.Visible = availableUpdate is not null;
             update.Text = availableUpdate is null ? "" : $"Update available: Dayvu {availableUpdate.Version}";
             var item = CurrentNews;
