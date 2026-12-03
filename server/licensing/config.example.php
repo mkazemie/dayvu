@@ -19,8 +19,8 @@ return [
     'mode'       => 'free',
     'trial_days' => 30,
 
-    // PCs one licence key may be used on at a time
-    'max_machines' => 3,
+    // PCs one licence key may be used on at a time (Martin, 2026-12-02: one key, one PC)
+    'max_machines' => 1,
 
     // where licence keys are checked: 'none' (no key is valid), 'test' (the keys below), or
     // 'own' (the keys this server makes itself, table lic_keys; see keys.php)
