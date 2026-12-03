@@ -69,12 +69,25 @@ async function goatcounter() {
   const today = Math.floor(Date.now() / day) * day;
   const start = days => today - (days - 1) * day;
 
+  const wait = ms => new Promise(r => setTimeout(r, ms));
   async function get(endpoint, days, query = '') {
-    await new Promise(r => setTimeout(r, 300));  // the API allows 4 requests a second
     const url = `${site}/api/v0/${endpoint}?start=${iso(start(days))}&end=${iso(end)}${query}`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
-    if (!res.ok) throw new Error(`${endpoint}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
-    return res.json();
+    // GoatCounter now and then answers a good request with 404 "not found" (seen on the
+    // first request of a run, after a few seconds); the same request works when asked again
+    for (let attempt = 1; ; attempt++) {
+      await wait(300);  // the API allows 4 requests a second
+      let problem;
+      try {
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
+        if (res.ok) return await res.json();
+        problem = `HTTP ${res.status} ${(await res.text()).slice(0, 200)}`;
+      } catch (e) {
+        problem = e.message;
+      }
+      if (attempt === 3) throw new Error(`${endpoint}: ${problem}`);
+      console.log(`GoatCounter ${endpoint} (last ${days} days): ${problem}; asking again (${attempt})`);
+      await wait(attempt * 3000);
+    }
   }
   const named = list => (list || []).map(s => ({ name: s.name, count: s.count }));
 
