@@ -12,6 +12,18 @@
     <image:image><image:loc>https://dayvu.app/assets/panel.svg</image:loc></image:image>
   </url>
   <url>
+    <loc>https://dayvu.app/buy/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://dayvu.app/terms/</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.2</priority>
+  </url>
+  <url>
     <loc>https://dayvu.app/support/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>yearly</changefreq>

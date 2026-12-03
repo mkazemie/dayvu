@@ -16,6 +16,8 @@
 <li>Users: the installer's checkbox, or Settings → General → Anonymous usage statistics. Switching off sends one last anonymous "off" signal, then nothing.</li>
 <li>IT, for every PC: registry policy <code>HKLM\Software\Policies\Dayvu</code>, DWORD <code>DisableTelemetry</code> = <code>1</code> (nothing is sent at all). Windows' own diagnostic-data policy set to 0 ("Security") is honoured too. Silent installs: <code>/MERGETASKS="!usagestats"</code>. <code>DisableUpdateCheck</code> = <code>1</code> also stops the daily update check and the occasional news; <code>DisableNews</code> = <code>1</code> stops only the news.</li>
 </ul>
+<h2>Trial and licence check</h2>
+<p>Separately from the statistics, Dayvu 1.8 and later ask <code>/license/check.php</code> here once a day whether the PC's free trial or licence is still good. That request carries a one-way hash of the PC's Windows machine ID, the app version and, once the user has entered one, the licence key; it carries no install ID and nothing from the calendar or the Google account. No IP addresses are stored. It has no off switch, because a trial cannot be counted without it (<code>CalendarWidget/Licensing.cs</code>, <code>server/licensing/</code>).</p>
 <p>The app's code and this endpoint's code are public: <a href="https://github.com/mkazemie/dayvu">github.com/mkazemie/dayvu</a> (<code>CalendarWidget/Telemetry.cs</code>, <code>server/telemetry/</code>).</p>
 </body>
 </html>
