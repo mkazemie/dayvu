@@ -45,6 +45,9 @@ public class MainForm : Form
     private DateTime lastUpdateAnswerUtc;  // when a check last got an answer (MinValue: not since start)
     private bool checkingForUpdate;
     private UpdateChecker.Release? availableUpdate;
+    private bool updating;         // the one-click update is downloading or starting
+    private string? updateStatus;  // what it is doing, for Settings and the tray
+    private readonly CancellationTokenSource updateCancel = new();  // stops a download when Dayvu closes
     private readonly System.Windows.Forms.Timer displaySettle = new() { Interval = 1500 };  // snap-back after monitors settle
     private readonly System.Windows.Forms.Timer dateTimer = new() { Interval = 60_000 };    // tray date icon rollover
     private readonly System.Windows.Forms.Timer pingTimer = new() { Interval = 120_000 };   // statistics: 2 min after start, then hourly
@@ -58,6 +61,8 @@ public class MainForm : Form
 
     /// <summary>A newer release found by the daily update check, or null.</summary>
     public UpdateChecker.Release? AvailableUpdate => availableUpdate;
+    /// <summary>What the one-click update is doing right now ("Downloading update… 40%"), or null.</summary>
+    public string? UpdateStatus => updateStatus;
     public event EventHandler? AvailableUpdateChanged;
 
     /// <summary>The news message last shown and not opened yet (see News.cs), or null.</summary>
@@ -163,7 +168,8 @@ public class MainForm : Form
     // answer (no network yet at login, VPN, proxy) simply runs again on the next tick, where
     // it used to wait a whole day. The day is counted on the clock, so sleep counts too.
     // A newer version is announced once in the tray and stays offered in Settings, in the
-    // tray menu and in the tray icon's tooltip, for whoever missed the notification.
+    // tray menu and in the tray icon's tooltip, for whoever missed the notification. Each of
+    // them starts the update itself (StartUpdate).
     private async Task CheckForUpdateAsync()
     {
         updateTimer.Interval = (int)TimeSpan.FromHours(1).TotalMilliseconds;
@@ -177,6 +183,8 @@ public class MainForm : Form
                 return;
             if (result.Answered)
                 lastUpdateAnswerUtc = DateTime.UtcNow;
+            if (result.Answered && result.Newer is null && !updating)
+                UpdateInstaller.CleanUp();  // the installer an update left behind
             if (result.Newer is { } release && release != availableUpdate)
             {
                 availableUpdate = release;
@@ -186,7 +194,7 @@ public class MainForm : Form
                 {
                     settings.NotifiedVersion = release.Version.ToString();
                     settings.Save();
-                    ShowBalloon("Update available", $"Dayvu {release.Version} is out. Open Settings to download it.", ShowSettings);
+                    ShowBalloon("Update available", $"Dayvu {release.Version} is out. Click here to update.", StartUpdate);
                     return;  // one notification at a time: news waits for the next check
                 }
             }
@@ -216,6 +224,73 @@ public class MainForm : Form
     {
         if (availableUpdate is { } update)
             SettingsForm.OpenUrl(update.PageUrl);
+    }
+
+    /// <summary>
+    /// The one-click update (UpdateInstaller.cs): download the new installer, check it is
+    /// ours, start it. Windows asks its "allow changes?" question; the installer then closes
+    /// this copy, replaces the files and starts Dayvu again. Whatever goes wrong on the way
+    /// ends with the download page in the browser, where the user downloads it by hand.
+    /// </summary>
+    public async void StartUpdate()
+    {
+        if (availableUpdate is not { } update || updating || shuttingDown)
+            return;
+        updating = true;
+        try
+        {
+            SetUpdateStatus("Downloading update…");
+            bool downloading = true;  // progress reports arrive as messages: late ones must not overwrite the next step
+            var progress = new Progress<int>(percent =>
+            {
+                if (downloading && !shuttingDown && !IsDisposed)
+                    SetUpdateStatus($"Downloading update… {percent}%");
+            });
+            string? installer = await UpdateInstaller.PrepareAsync(update.Version, progress, updateCancel.Token);
+            downloading = false;
+            if (IsDisposed || shuttingDown)
+                return;
+            if (installer is null)
+            {
+                SetUpdateStatus(null);
+                OpenUpdatePage();
+                return;
+            }
+            SetUpdateStatus("Starting update…");
+            switch (UpdateInstaller.Launch(installer))
+            {
+                case UpdateInstaller.Started.Yes:
+                    // the installer closes Dayvu within seconds; if it is cancelled instead,
+                    // the offer comes back
+                    SetUpdateStatus("Installing update…");
+                    try { await Task.Delay(TimeSpan.FromMinutes(2), updateCancel.Token); } catch (OperationCanceledException) { return; }
+                    break;
+                case UpdateInstaller.Started.Failed:
+                    OpenUpdatePage();
+                    break;
+                // Declined: the user said no to Windows' question; nothing more to do
+            }
+            if (!IsDisposed && !shuttingDown)
+                SetUpdateStatus(null);
+        }
+        catch (Exception ex)
+        {
+            Telemetry.ReportError(ex);  // async void: nothing else would see it
+        }
+        finally
+        {
+            updating = false;
+        }
+    }
+
+    private void SetUpdateStatus(string? status)
+    {
+        if (updateStatus == status)
+            return;
+        updateStatus = status;
+        if (availableUpdate is { } update)
+            tray.Text = status is null ? $"Dayvu (update available: {update.Version})" : $"Dayvu ({status})";
+        AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // occasional news from dayvu.app, with the daily update check. News.cs holds the limits
@@ -585,6 +660,7 @@ public class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         shuttingDown = true;
+        updateCancel.Cancel();
         base.OnFormClosing(e);
     }
 
@@ -1363,7 +1439,7 @@ public class MainForm : Form
         var news = new ToolStripMenuItem("", null, (_, _) => OpenNews()) { Visible = false };
         var newsLine = new ToolStripSeparator { Visible = false };
         // a newer version, if the daily check found one: stays here until it is installed
-        var update = new ToolStripMenuItem("", null, (_, _) => OpenUpdatePage()) { Visible = false };
+        var update = new ToolStripMenuItem("", null, (_, _) => StartUpdate()) { Visible = false };
         var updateLine = new ToolStripSeparator { Visible = false };
         // the free trial's days left (opens the buy page); hidden once licensed or when no licence is needed
         var trial = new ToolStripMenuItem("", null, (_, _) => OpenBuyPage()) { Visible = false };
@@ -1377,7 +1453,8 @@ public class MainForm : Form
             trial.Text = License.Locked ? "Free trial ended: get a licence" : $"Free trial: {Days(License.TrialDaysLeft)} left";
             widget.Enabled = !lockedPageShown;
             update.Visible = updateLine.Visible = availableUpdate is not null;
-            update.Text = availableUpdate is null ? "" : $"Update available: Dayvu {availableUpdate.Version}";
+            update.Text = availableUpdate is null ? "" : updateStatus ?? $"Update to Dayvu {availableUpdate.Version}";
+            update.Enabled = !updating;
             var item = CurrentNews;
             news.Visible = newsLine.Visible = item is not null;
             news.Text = item is null ? "" : "News: " + item.Title.Replace("&", "&&");

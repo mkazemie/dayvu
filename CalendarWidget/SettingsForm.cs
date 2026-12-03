@@ -187,7 +187,13 @@ public class SettingsForm : Form
         };
 
         // ---- footer: version, update offer, problem reports, support ----
-        lnkAbout.LinkClicked += (_, e) => OpenUrl((string)e.Link!.LinkData!);
+        lnkAbout.LinkClicked += (_, e) =>
+        {
+            if (e.Link!.LinkData is string url)
+                OpenUrl(url);
+            else
+                main.StartUpdate();  // "Update now"
+        };
         main.AvailableUpdateChanged += (_, _) => RefreshAbout();
         RefreshAbout();
         lnkNews.LinkClicked += (_, e) =>
@@ -600,18 +606,21 @@ public class SettingsForm : Form
 
     // ---------------- footer ----------------
 
-    /// <summary>"Version X · Report a problem", or an update offer when a newer release exists.</summary>
+    /// <summary>
+    /// "Dayvu X · Report a problem"; when a newer release exists "Dayvu Y is available (you
+    /// have X): Update now", and what the update is doing once that was clicked.
+    /// </summary>
     private void RefreshAbout()
     {
-        const string report = "Report a problem";
+        const string report = "Report a problem", now = "Update now";
         var update = main.AvailableUpdate;
-        string head = update is null
-            ? $"Dayvu {UpdateChecker.Current}"
-            : $"Update available: {update.Version} (you have {UpdateChecker.Current})";
+        string? status = main.UpdateStatus;
+        string head = update is null ? $"Dayvu {UpdateChecker.Current}"
+            : status ?? $"Dayvu {update.Version} is available (you have {UpdateChecker.Current}): {now}";
         lnkAbout.Text = head + "  ·  " + report;
         lnkAbout.Links.Clear();
-        if (update is not null)
-            lnkAbout.Links.Add(0, "Update available".Length, update.PageUrl);
+        if (update is not null && status is null)
+            lnkAbout.Links.Add(head.Length - now.Length, now.Length, null);  // no address: starts the update
         lnkAbout.Links.Add(lnkAbout.Text.Length - report.Length, report.Length, UpdateChecker.RepoUrl + "/issues/new/choose");
         if (IsHandleCreated)
             LayoutForDpi(DeviceDpi);  // the update line may need more room

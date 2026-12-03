@@ -45,9 +45,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Registry]
 ; the app reads the checkbox from here (Telemetry.cs); a new InstallStamp per run so it's applied once
 Root: HKLM; Subkey: "Software\Dayvu"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Dayvu"; ValueType: dword; ValueName: "UsageStatistics"; ValueData: 1; Tasks: usagestats
-Root: HKLM; Subkey: "Software\Dayvu"; ValueType: dword; ValueName: "UsageStatistics"; ValueData: 0; Tasks: not usagestats
-Root: HKLM; Subkey: "Software\Dayvu"; ValueType: string; ValueName: "InstallStamp"; ValueData: "{code:InstallStamp}"
+; not when the app updates itself: nobody saw the checkbox, so the choice in Settings stands
+Root: HKLM; Subkey: "Software\Dayvu"; ValueType: dword; ValueName: "UsageStatistics"; ValueData: 1; Tasks: usagestats; Check: not IsAppUpdate
+Root: HKLM; Subkey: "Software\Dayvu"; ValueType: dword; ValueName: "UsageStatistics"; ValueData: 0; Tasks: not usagestats; Check: not IsAppUpdate
+Root: HKLM; Subkey: "Software\Dayvu"; ValueType: string; ValueName: "InstallStamp"; ValueData: "{code:InstallStamp}"; Check: not IsAppUpdate
 
 [InstallDelete]
 ; shortcuts from before the rename (1.3.x and earlier were "Google Calendar Desktop Widget")
@@ -66,6 +67,9 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; the app updated itself (UpdateInstaller.cs runs this installer with /SILENT /DAYVUUPDATE=1):
+; start it again, as the signed-in user and not with the installer's administrator rights
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: IsAppUpdate
 
 [Code]
 const
@@ -155,6 +159,12 @@ begin
     Sleep(3000);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(800);
+end;
+
+// started by the app's own one-click update (UpdateInstaller.cs)
+function IsAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:DAYVUUPDATE|0}') = '1';
 end;
 
 function InstallStamp(Param: String): String;
