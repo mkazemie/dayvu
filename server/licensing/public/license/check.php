@@ -55,7 +55,12 @@ try {
     ];
 
     if ($key !== null) {
-        $kh = hash('sha256', $key);
+        // what the app typed identifies the answer for the app; the PCs in use are counted
+        // under the key's canonical spelling, so "abc" and "ABC" are one key
+        $lic = provider_check($cfg, $db, $key);
+        if ($lic === null) { http_response_code(503); exit; }   // could not find out: the app keeps what it knew
+        $kh = hash('sha256', $lic['canon']);
+        unset($lic['canon']);
         $mine = $db->prepare('SELECT 1 FROM lic_activations WHERE key_hash = ? AND machine = ?');
         $mine->execute([$kh, $machine]);
         $active = (bool)$mine->fetchColumn();
@@ -63,29 +68,25 @@ try {
         if ($act === 'release') {
             $db->prepare('DELETE FROM lic_activations WHERE key_hash = ? AND machine = ?')->execute([$kh, $machine]);
             $lic = ['status' => 'released', 'plan' => null, 'until' => null];
-        } else {
-            $lic = provider_check($cfg, $key);
-            if ($lic === null) { http_response_code(503); exit; }   // seller unreachable: the app keeps what it knew
-            if ($lic['status'] === 'active') {
-                if (!$active && $act === 'activate') {
-                    $n = $db->prepare('SELECT COUNT(*) FROM lic_activations WHERE key_hash = ?');
-                    $n->execute([$kh]);
-                    if ((int)$n->fetchColumn() >= (int)$cfg['max_machines'])
-                        $lic = ['status' => 'limit', 'plan' => $lic['plan'], 'until' => null];
-                    else {
-                        $db->prepare('INSERT INTO lic_activations (key_hash, machine, created, last_seen)
-                                      VALUES (?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())')->execute([$kh, $machine]);
-                        $active = true;
-                    }
+        } elseif ($lic['status'] === 'active') {
+            if (!$active && $act === 'activate') {
+                $n = $db->prepare('SELECT COUNT(*) FROM lic_activations WHERE key_hash = ?');
+                $n->execute([$kh]);
+                if ((int)$n->fetchColumn() >= (int)$cfg['max_machines'])
+                    $lic = ['status' => 'limit', 'plan' => $lic['plan'], 'until' => null];
+                else {
+                    $db->prepare('INSERT INTO lic_activations (key_hash, machine, created, last_seen)
+                                  VALUES (?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())')->execute([$kh, $machine]);
+                    $active = true;
                 }
-                if ($lic['status'] === 'active' && !$active)
-                    $lic = ['status' => 'released', 'plan' => null, 'until' => null];   // good key, not in use on this PC
-                elseif ($lic['status'] === 'active')
-                    $db->prepare('UPDATE lic_activations SET last_seen = UTC_TIMESTAMP() WHERE key_hash = ? AND machine = ?')
-                       ->execute([$kh, $machine]);
             }
+            if ($lic['status'] === 'active' && !$active)
+                $lic = ['status' => 'released', 'plan' => null, 'until' => null];   // good key, not in use on this PC
+            elseif ($lic['status'] === 'active')
+                $db->prepare('UPDATE lic_activations SET last_seen = UTC_TIMESTAMP() WHERE key_hash = ? AND machine = ?')
+                   ->execute([$kh, $machine]);
         }
-        $payload['lic'] = $lic + ['kh' => substr($kh, 0, 16)];
+        $payload['lic'] = $lic + ['kh' => substr(hash('sha256', $key), 0, 16)];
     }
 
     echo lic_signed($payload, $cfg);

@@ -1,4 +1,4 @@
-# the site's own rules let only its named files through: here that is check.php
-<Files "check.php">
+# the site's own rules let only its named files through: here these are the endpoints
+<FilesMatch "^(check|lost|hook|admin)\.php$">
   Require all granted
-</Files>
+</FilesMatch>

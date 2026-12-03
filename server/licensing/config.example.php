@@ -22,9 +22,22 @@ return [
     // PCs one licence key may be used on at a time
     'max_machines' => 3,
 
-    // where licence keys are checked: 'none' (no key is valid), 'test' (the keys below), or a
-    // payment provider's adapter added in public_html/license/lib.php (provider_check)
+    // where licence keys are checked: 'none' (no key is valid), 'test' (the keys below), or
+    // 'own' (the keys this server makes itself, table lic_keys; see keys.php)
     'provider'  => 'none',
+
+    // ---- own keys ----
+    'key_secret'  => 'random 32+ chars, set on the server only',   // encrypts stored keys, salts email hashes; never change it
+    'admin_token' => 'random 32+ chars, set on the server only',   // admin.php bearer token
+    // a subscription's key keeps working this many days past its paid-until date, so a renewal
+    // notice that arrives late never locks anyone out
+    'renewal_slack_days' => 3,
+    // the mailbox that sends the keys (SMTP over SSL); null = nothing is sent
+    'mail' => null,
+    // 'mail' => ['host' => 'smtp.hostinger.com', 'port' => 465, 'user' => 'licence@dayvu.app', 'pass' => '...',
+    //            'from' => 'licence@dayvu.app', 'from_name' => 'Dayvu'],
+    // payment providers that may call hook.php: name => its settings (webhook secret...), see hook.php
+    'hooks' => [],
     'test_keys' => [
         // 'DAYVU-TEST-0000' => ['plan' => 'annual', 'until' => '2027-12-31'],   // plan: monthly | annual | lifetime
     ],

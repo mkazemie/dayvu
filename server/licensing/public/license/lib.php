@@ -14,15 +14,15 @@ function lic_db(array $cfg): PDO {
 }
 
 /** Counts this request against the sender's daily allowance, without storing the address. False = over the limit. */
-function lic_allow(PDO $db, array $cfg): bool {
+function lic_allow(PDO $db, array $cfg, ?int $limit = null, string $what = ''): bool {
     $today = gmdate('Y-m-d');
-    $h = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . $today . '|' . $cfg['salt']);
+    $h = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . $today . '|' . $cfg['salt'] . $what);   // $what: a separate allowance
     $db->prepare('INSERT INTO lic_ratelimit (day, h, n) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE n = n + 1')->execute([$today, $h]);
     $n = $db->prepare('SELECT n FROM lic_ratelimit WHERE day = ? AND h = ?');
     $n->execute([$today, $h]);
     if (random_int(1, 100) === 1)
         $db->exec('DELETE FROM lic_ratelimit WHERE day < UTC_DATE() - INTERVAL 1 DAY');
-    return (int)$n->fetchColumn() <= (int)$cfg['per_ip_per_day'];
+    return (int)$n->fetchColumn() <= ($limit ?? (int)$cfg['per_ip_per_day']);
 }
 
 /** The answer the app accepts: the payload as sent, and its signature (ECDSA P-256 / SHA-256, DER). */
@@ -35,22 +35,27 @@ function lic_signed(array $payload, array $cfg): string {
 }
 
 /**
- * Asks whoever sells the licences whether $key is good. Returns
- *   ['status' => 'active' | 'ended' | 'invalid', 'plan' => 'monthly' | 'annual' | 'lifetime' | null, 'until' => 'YYYY-MM-DD' | null]
- * or null when the seller could not be reached (the app then keeps what it last knew).
- * A payment provider is added here as one more case; the app never talks to it directly, so
- * changing providers needs no new release.
+ * Whether $key is good, wherever keys come from. Returns
+ *   ['status' => 'active' | 'ended' | 'invalid', 'plan' => 'monthly' | 'annual' | 'lifetime' | null,
+ *    'until' => 'YYYY-MM-DD' | null, 'canon' => the key in its one canonical spelling]
+ * or null when that could not be found out (the app then keeps what it last knew).
+ * The app never talks to a payment provider, only to this server, so who takes the payments
+ * can change without a new release.
  */
-function provider_check(array $cfg, string $key): ?array {
+function provider_check(array $cfg, PDO $db, string $key): ?array {
+    $no = ['status' => 'invalid', 'plan' => null, 'until' => null, 'canon' => $key];
     switch ($cfg['provider'] ?? 'none') {
         case 'test':
             $k = $cfg['test_keys'][$key] ?? null;
             if (!is_array($k))
-                return ['status' => 'invalid', 'plan' => null, 'until' => null];
+                return $no;
             $until = $k['until'] ?? null;
             $ended = $until !== null && $until < gmdate('Y-m-d');
-            return ['status' => $ended ? 'ended' : 'active', 'plan' => $k['plan'] ?? null, 'until' => $until];
+            return ['status' => $ended ? 'ended' : 'active', 'plan' => $k['plan'] ?? null, 'until' => $until, 'canon' => $key];
+        case 'own':
+            require_once __DIR__ . '/keys.php';
+            return keys_check($cfg, $db, $key) ?? $no;
         default:
-            return ['status' => 'invalid', 'plan' => null, 'until' => null];
+            return $no;
     }
 }
