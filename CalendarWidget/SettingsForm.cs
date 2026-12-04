@@ -543,7 +543,7 @@ public class SettingsForm : Form
 
     // ---------------- account ----------------
 
-    private async void RefreshAccountButton()
+    internal async void RefreshAccountButton()
     {
         bool signedIn;
         try

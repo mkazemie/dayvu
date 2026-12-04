@@ -6,7 +6,7 @@
 ; only when missing (it is built into Windows 11 and most Windows 10 PCs).
 
 #define MyAppName "Dayvu"
-#define MyAppVersion "1.8.2"
+#define MyAppVersion "1.9.0"
 #define MyAppExeName "CalendarWidget.exe"
 
 [Setup]
@@ -378,6 +378,12 @@ begin
     StopDayvu;
     // "Start with Windows" (on by default since 1.7) must not outlive the app
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'CalendarWidget');
+    // the click handler the app registered for its notifications (the ID is in Notifications.cs).
+    // The app's NAME for notifications (HKCU\Software\Classes\AppUserModelId\Dayvu.CalendarWidget)
+    // stays on purpose: Windows remembers every app that ever notified and reads its name at
+    // sign-in. With the name gone, a later reinstall shows "Dayvu.CalendarWidget" instead of
+    // "Dayvu" on notifications until the next sign-in (measured on the lab PC, 2026-12-03).
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\CLSID\{4E010A8E-B6BD-4EA3-8693-D522E8F4D5E8}');
   end;
   // user data (settings + Google session in the WebView2 profile) lives in
   // %LOCALAPPDATA%\CalendarWidget, outside {app}; offer to wipe it on uninstall.

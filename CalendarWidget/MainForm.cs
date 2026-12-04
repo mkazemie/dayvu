@@ -119,6 +119,12 @@ public class MainForm : Form
         ApplyThemeColors();
 
         SetupTray();
+        // notifications with buttons (Notifications.cs); a click comes back as its argument
+        Toasts.Init(OnNotificationClick);
+        ShowUpdateResult();
+#if DEBUG
+        StartTestNotifyHook();
+#endif
         hoverPoll.Tick += (_, _) => CheckMouseHover();
         hoverPoll.Start();
 
@@ -189,24 +195,21 @@ public class MainForm : Form
             if (result.Answered)
                 lastUpdateAnswerUtc = DateTime.UtcNow;
             if (result.Answered && result.Newer is null && !updating)
+            {
                 UpdateInstaller.CleanUp();  // the installer an update left behind
+                Toasts.Remove(UpdateTag);   // and an offer still in the notification centre (updated by hand)
+            }
             if (result.Newer is { } release)
             {
-                if (release != availableUpdate)
-                {
-                    availableUpdate = release;
-                    if (updateStatus is null)
-                        tray.Text = $"Dayvu (update available: {release.Version})";
-                    AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
-                }
+                SetAvailableUpdate(release);
                 // asked on every check, not only when the version changes: a notification held
                 // back today is due once the quiet days are over
-                if (UpdateChecker.NoticeDue(release, settings.NotifiedVersion, settings.LastUpdateNoticeDay, DateTime.Today))
+                if (!updating && UpdateChecker.NoticeDue(release, settings.NotifiedVersion, settings.LastUpdateNoticeDay, DateTime.Today))
                 {
                     settings.NotifiedVersion = release.Version.ToString();
                     settings.LastUpdateNoticeDay = UpdateChecker.Day(DateTime.Today);
                     settings.Save();
-                    ShowBalloon("Update available", $"Dayvu {release.Version} is out. Click here to update.", StartUpdate);
+                    ShowUpdateOffer(release.Version);
                     return;  // one notification at a time: news waits for the next check
                 }
             }
@@ -232,10 +235,63 @@ public class MainForm : Form
         });
     }
 
+    // Stays on screen until answered. "Update now" keeps it there and the download's
+    // progress takes its place (StartUpdate); "Later" only closes it.
+    private void ShowUpdateOffer(Version version)
+    {
+        if (!Toasts.Show(UpdateTag, "Update available", $"Dayvu {version} is ready to install.", click: "settings", sticky: true,
+                buttons: [new ToastButton("Update now", "update", KeepOpen: true), ToastButton.Dismiss("Later")]))
+            ShowBalloon("Update available", $"Dayvu {version} is out. Click here to update.", StartUpdate);
+    }
+
+    private void SetAvailableUpdate(UpdateChecker.Release release)
+    {
+        if (release == availableUpdate)
+            return;
+        availableUpdate = release;
+        if (updateStatus is null)
+            tray.Text = $"Dayvu (update available: {release.Version})";
+        AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OpenUpdatePage()
     {
         if (availableUpdate is { } update)
             SettingsForm.OpenUrl(update.PageUrl);
+    }
+
+    // "Update now" on the notification. It may be clicked days later from the notification
+    // centre, also after a restart (Windows even starts Dayvu for it): ask again what the
+    // newest version is when this copy has not looked yet.
+    private async void UpdateFromNotification()
+    {
+        try
+        {
+            if (availableUpdate is null && !checkingForUpdate && !Telemetry.UpdateCheckDisabledByPolicy)
+            {
+                checkingForUpdate = true;
+                try
+                {
+                    var result = await UpdateChecker.CheckAsync();
+                    if (IsDisposed || shuttingDown)
+                        return;
+                    if (result.Newer is { } release)
+                        SetAvailableUpdate(release);
+                }
+                finally
+                {
+                    checkingForUpdate = false;
+                }
+            }
+            if (availableUpdate is null)
+                Toasts.Remove(UpdateTag);  // nothing newer (or no answer): don't leave the notification waiting
+            else
+                StartUpdate();
+        }
+        catch (Exception ex)
+        {
+            Telemetry.ReportError(ex);  // async void: nothing else would see it
+        }
     }
 
     /// <summary>
@@ -252,11 +308,19 @@ public class MainForm : Form
         try
         {
             SetUpdateStatus("Downloading update…");
+            // one notification follows the whole update, changed in place: the offer (if it
+            // is still up) becomes the download's progress bar, then "Installing…", and the
+            // new copy turns it into "Dayvu is up to date" (ShowUpdateResult)
+            string title = $"Updating to Dayvu {update.Version}";
+            bool notice = Toasts.Show(UpdateTag, title, click: "settings", progress: new ToastProgress("Downloading…", null));
             bool downloading = true;  // progress reports arrive as messages: late ones must not overwrite the next step
             var progress = new Progress<int>(percent =>
             {
-                if (downloading && !shuttingDown && !IsDisposed)
-                    SetUpdateStatus($"Downloading update… {percent}%");
+                if (!downloading || shuttingDown || IsDisposed)
+                    return;
+                SetUpdateStatus($"Downloading update… {percent}%");
+                if (notice)
+                    notice = Toasts.SetProgress(UpdateTag, new ToastProgress("Downloading…", percent));  // false: closed by the user, leave it closed
             });
             string? installer = await UpdateInstaller.PrepareAsync(update.Version, progress, updateCancel.Token);
             downloading = false;
@@ -265,23 +329,48 @@ public class MainForm : Form
             if (installer is null)
             {
                 SetUpdateStatus(null);
+                Toasts.Remove(UpdateTag);
                 OpenUpdatePage();
                 return;
             }
             SetUpdateStatus("Starting update…");
-            switch (UpdateInstaller.Launch(installer))
+            if (notice)
+                notice = Toasts.SetProgress(UpdateTag, new ToastProgress("Starting…", null));
+            // remembered across the restart, so the new copy can say that it worked
+            settings.UpdatingTo = update.Version.ToString();
+            settings.Save();
+            switch (UpdateInstaller.Launch(installer, out var setup))
             {
                 case UpdateInstaller.Started.Yes:
-                    // the installer closes Dayvu within seconds; if it is cancelled instead,
-                    // the offer comes back
+                    // the installer closes Dayvu within seconds. If it ends and Dayvu is still
+                    // here (the user said no to Windows' question, or cancelled), or nothing
+                    // happened for two minutes, the offer comes back
                     SetUpdateStatus("Installing update…");
-                    try { await Task.Delay(TimeSpan.FromMinutes(2), updateCancel.Token); } catch (OperationCanceledException) { return; }
+                    if (notice)
+                        Toasts.SetProgress(UpdateTag, new ToastProgress("Installing…", null));
+                    try
+                    {
+                        using (setup)
+                        {
+                            var limit = Task.Delay(TimeSpan.FromMinutes(2), updateCancel.Token);
+                            if (setup is not null)
+                                await Task.WhenAny(setup.WaitForExitAsync(updateCancel.Token), limit);
+                            else
+                                await limit;
+                        }
+                        await Task.Delay(TimeSpan.FromSeconds(3), updateCancel.Token);
+                    }
+                    catch (OperationCanceledException) { return; }
                     break;
                 case UpdateInstaller.Started.Failed:
                     OpenUpdatePage();
                     break;
                 // Declined: the user said no to Windows' question; nothing more to do
             }
+            // still here: the update did not happen
+            settings.UpdatingTo = null;
+            settings.Save();
+            Toasts.Remove(UpdateTag);
             if (!IsDisposed && !shuttingDown)
                 SetUpdateStatus(null);
         }
@@ -292,6 +381,22 @@ public class MainForm : Form
         finally
         {
             updating = false;
+        }
+    }
+
+    // At start: the copy before this one began an update (StartUpdate). Its notification
+    // still says "Installing…": say how it ended, or take it away when nothing was installed.
+    private void ShowUpdateResult()
+    {
+        if (settings.UpdatingTo is not { } target)
+            return;
+        settings.UpdatingTo = null;
+        settings.Save();
+        Toasts.Remove(UpdateTag);
+        if (Version.TryParse(target, out var version) && UpdateChecker.Current >= version)
+        {
+            Toasts.Show("updated", "Dayvu is up to date", $"Version {UpdateChecker.Current} is installed.", click: "new",
+                buttons: [new ToastButton("What's new", "new")]);
         }
     }
 
@@ -318,7 +423,7 @@ public class MainForm : Form
             return;
         News.MarkShown(settings, item);
         NewsChanged?.Invoke(this, EventArgs.Empty);
-        ShowBalloon(item.Title, item.Text, OpenNews);
+        Notify("news", item.Title, item.Text, click: "news", buttons: [new ToastButton("Read more", "news")]);
     }
 
     /// <summary>Open the offered message's page in the browser; that also takes the offer away.</summary>
@@ -328,6 +433,7 @@ public class MainForm : Form
             return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(item.Url) { UseShellExecute = true }); }
         catch { return; }  // no default browser: keep the offer
+        Toasts.Remove("news");
         settings.CurrentNews = null;
         settings.Save();
         NewsChanged?.Invoke(this, EventArgs.Empty);
@@ -339,7 +445,10 @@ public class MainForm : Form
             return;
         settings.NewsEnabled = on;
         if (!on)
+        {
             settings.CurrentNews = null;
+            Toasts.Remove("news");
+        }
         OptionChanged();
         NewsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -377,6 +486,8 @@ public class MainForm : Form
         if (License != before)
             LicenseChanged?.Invoke(this, EventArgs.Empty);
         ShowLockedPage(License.Locked);
+        if (License.Kind != LicenseKind.Trial)
+            Toasts.Remove(TrialTag);  // licensed (or the trial is over and its page says so): a "days left" reminder is out of date
         if (!announce)
             return;
         if (License.Kind == LicenseKind.Trial && !settings.TrialIntroShown)
@@ -384,13 +495,15 @@ public class MainForm : Form
             // once, so nobody is surprised later; also for people who updated from a free version
             settings.TrialIntroShown = true;
             settings.Save();
-            ShowBalloon("Dayvu free trial", $"You can use Dayvu free for {Days(License.TrialDaysLeft)}. Settings shows how long is left.", ShowSettings);
+            Notify(TrialTag, "Dayvu free trial", $"You can use Dayvu free for {Days(License.TrialDaysLeft)}. Settings shows how long is left.", click: "settings");
         }
         else if (Licensing.DueReminder(settings, License) is { } left)
         {
-            ShowBalloon("Dayvu free trial", left == 1
+            // stays on screen until answered, so it is not missed
+            Notify(TrialTag, "Dayvu free trial", left == 1
                 ? "Your free trial ends tomorrow. Get a licence to keep your calendar on the desktop."
-                : $"Your free trial ends in {left} days. Get a licence to keep your calendar on the desktop.", OpenBuyPage);
+                : $"Your free trial ends in {left} days. Get a licence to keep your calendar on the desktop.", click: "buy", sticky: true,
+                buttons: [new ToastButton("Get a licence", "buy"), ToastButton.Dismiss("Later")]);
         }
     }
 
@@ -409,7 +522,7 @@ public class MainForm : Form
             return;
         ApplyLicense(announce: false);
         if (problem is null)
-            ShowBalloon("Dayvu", "Thank you! Your licence is active on this PC.", null);
+            Notify("licence", "Dayvu", "Thank you! Your licence is active on this PC.");
         else
             MessageBox.Show(settingsForm is { Visible: true } ? settingsForm : this, problem, "Dayvu", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
@@ -494,6 +607,73 @@ public class MainForm : Form
             </main></body></html>
             """;
     }
+
+    // ---------------- notifications ----------------
+
+    private const string UpdateTag = "update", TrialTag = "trial";
+    private int alertCount;  // calendar alerts get a tag each, so one does not replace another
+
+    /// <summary>
+    /// Every notification goes through here (or straight to Toasts.Show for the update's own).
+    /// click and the buttons carry an argument that comes back to OnNotificationClick, also
+    /// days later from the notification centre. sticky = stays on screen until answered.
+    /// Where Windows can't show it that way, the old tray balloon appears instead: no buttons,
+    /// and a click does what a click on the notification would.
+    /// </summary>
+    private void Notify(string tag, string title, string text, string click = "", bool sticky = false, ToastButton[]? buttons = null)
+    {
+        if (!Toasts.Show(tag, title, text, click, sticky, buttons))
+            ShowBalloon(title, text, click.Length == 0 ? null : () => OnNotificationClick(click));
+    }
+
+    private void OnNotificationClick(string argument)
+    {
+        if (IsDisposed || shuttingDown)
+            return;
+        switch (argument)
+        {
+            case "update": UpdateFromNotification(); break;
+            case "settings": ShowSettings(); break;
+            case "news": OpenNews(); break;
+            case "buy": OpenBuyPage(); break;
+            case "new": SettingsForm.OpenUrl(UpdateChecker.WhatsNewUrl); break;
+        }
+    }
+
+#if DEBUG
+    // Test hook, in builds from source only: write one word into test-notify.txt in the data
+    // folder and that notification appears within a second (how each was checked on the lab PC).
+    private readonly System.Windows.Forms.Timer testNotifyTimer = new() { Interval = 1000 };
+
+    private void StartTestNotifyHook()
+    {
+        string file = Path.Combine(AppSettings.DataFolder, "test-notify.txt");
+        testNotifyTimer.Tick += (_, _) =>
+        {
+            if (!File.Exists(file))
+                return;
+            string word;
+            try { word = File.ReadAllText(file).Trim(); File.Delete(file); } catch { return; }
+            switch (word)
+            {
+                case "offer": ShowUpdateOffer(new Version(9, 9, 9)); break;
+                case "updated": settings.UpdatingTo = UpdateChecker.Current.ToString(); ShowUpdateResult(); break;
+                case "news": Notify("news", "Dayvu on your other screens", "A short message about something new.", click: "news", buttons: [new ToastButton("Read more", "news")]); break;
+                case "intro": Notify(TrialTag, "Dayvu free trial", "You can use Dayvu free for 30 days. Settings shows how long is left.", click: "settings"); break;
+                case "trial": Notify(TrialTag, "Dayvu free trial", "Your free trial ends in 3 days. Get a licence to keep your calendar on the desktop.", click: "buy", sticky: true,
+                    buttons: [new ToastButton("Get a licence", "buy"), ToastButton.Dismiss("Later")]); break;
+                case "thanks": Notify("licence", "Dayvu", "Thank you! Your licence is active on this PC."); break;
+                case "progress": Toasts.Show(UpdateTag, "Updating to Dayvu 9.9.9", click: "settings", progress: new ToastProgress("Downloading…", null)); break;
+                case "installing": Toasts.SetProgress(UpdateTag, new ToastProgress("Installing…", null)); break;
+                default:
+                    if (int.TryParse(word, out int percent))
+                        Toasts.SetProgress(UpdateTag, new ToastProgress("Downloading…", percent));
+                    break;
+            }
+        };
+        testNotifyTimer.Start();
+    }
+#endif
 
     private void ShowBalloon(string title, string text, Action? onClick)
     {
@@ -596,8 +776,8 @@ public class MainForm : Form
         SetClickThrough(!firstRun);
         if (firstRun)
         {
-            ShowBalloon("Dayvu", "Sign in to Google Calendar, then use the tray menu or the "
-                + "hover panel (bottom-right of the screen) to enable click-through mode.", null);
+            Notify("welcome", "Dayvu", "Sign in to Google Calendar, then use the tray menu or the "
+                + "hover panel (bottom-right of the screen) to enable click-through mode.");
         }
 
         try
@@ -616,6 +796,10 @@ public class MainForm : Form
             webView.CoreWebView2.NavigationCompleted += (_, _) => ApplyEdgeShadows();
             webView.CoreWebView2.ProcessFailed += OnProcessFailed;
             ShowCalendar();
+            // Settings can be open already (a notification clicked while Dayvu was closed
+            // starts it and opens Settings at once): it could not see the sign-in until now
+            if (settingsForm is { Visible: true })
+                settingsForm.RefreshAccountButton();
 
             // WebView2's child windows didn't exist during the startup toggle; cover them now
             if (isClickThrough)
@@ -673,6 +857,7 @@ public class MainForm : Form
     {
         shuttingDown = true;
         updateCancel.Cancel();
+        Toasts.Shutdown();
         base.OnFormClosing(e);
     }
 
@@ -693,7 +878,11 @@ public class MainForm : Form
             case CoreWebView2ScriptDialogKind.Alert:
                 string text = (e.Message ?? "").Trim();
                 if (text.Length > 0)
-                    ShowBalloon("Google Calendar", text.Length <= 250 ? text : text[..249] + "…", null);
+                {
+                    // a reminder the user set: it stays on screen until dismissed, like the box it replaces
+                    Notify("alert" + alertCount++ % 20, "Google Calendar", text.Length <= 250 ? text : text[..249] + "…",
+                        sticky: true, buttons: [ToastButton.Dismiss("Dismiss")]);
+                }
                 break;  // returning without a deferral dismisses it: the page never waits
 
             case CoreWebView2ScriptDialogKind.Beforeunload:

@@ -90,6 +90,10 @@ public class AppSettings
     // two weeks (UpdateChecker.NoticeDue). Unset = set to today at start
     public string? LastUpdateNoticeDay { get; set; }
 
+    // the version a one-click update was started for: the copy that starts next turns the
+    // update's notification into "Dayvu is up to date" (or removes it) and clears this
+    public string? UpdatingTo { get; set; }
+
     // occasional news from dayvu.app (see News.cs): on unless the user or a company policy turned it off
     public bool NewsEnabled { get; set; } = true;
 

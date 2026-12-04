@@ -88,13 +88,19 @@ public static class UpdateInstaller
         }
     }
 
-    /// <summary>Start the installer PrepareAsync returned. Declined = the user said no to Windows' question.</summary>
-    public static Started Launch(string file)
+    /// <summary>
+    /// Start the installer PrepareAsync returned. Declined = the user said no to Windows'
+    /// question. The installer may still ask that question itself after it has started (its
+    /// first part runs without administrator rights): running tells when it has ended, which
+    /// with Dayvu still alive means nothing was installed.
+    /// </summary>
+    public static Started Launch(string file, out Process? running)
     {
+        running = null;
         try
         {
             // through the shell, so Windows asks for administrator rights (the installer needs them)
-            using var process = Process.Start(new ProcessStartInfo(file, InstallerArguments) { UseShellExecute = true });
+            running = Process.Start(new ProcessStartInfo(file, InstallerArguments) { UseShellExecute = true });
             return Started.Yes;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)  // ERROR_CANCELLED

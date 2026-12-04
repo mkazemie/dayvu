@@ -2,7 +2,9 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- the Windows 10 part gives the notification API (Notifications.cs); Dayvu still starts on
+         older Windows 10, where notifications fall back to tray balloons -->
+    <TargetFramework>net8.0-windows10.0.17763.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -11,7 +13,7 @@
     <!-- the name Windows shows for the app (tray notifications, Task Manager); the file names stay CalendarWidget -->
     <AssemblyTitle>Dayvu</AssemblyTitle>
     <!-- overridden by installer\build.ps1 from MyAppVersion in CalendarWidget.iss; drives the update check -->
-    <Version>1.8.2</Version>
+    <Version>1.9.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- Windows 8+ compatibility: layered child windows (transparency behind desktop icons) -->
@@ -20,6 +22,17 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <TieredCompilationQuickJitForLoops>true</TieredCompilationQuickJitForLoops>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the Windows API file (24 MB, of which Dayvu uses the notifications): precompiling it
+         as well would double it for nothing -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Dayvu's logo for notifications (the 256 px picture from app.ico); Windows wants a file -->
+    <Content Include="app.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2592.51" />

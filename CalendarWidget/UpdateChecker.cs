@@ -27,6 +27,8 @@ namespace CalendarWidget;
 public static class UpdateChecker
 {
     public const string RepoUrl = "https://github.com/mkazemie/dayvu";
+    /// <summary>The website's list of what each version brought ("What's new" on the notification after an update).</summary>
+    public const string WhatsNewUrl = "https://dayvu.app/#new";
     private const string VersionFile = "https://dayvu.app/app/version.json";
     private const string LatestApi = "https://api.github.com/repos/mkazemie/dayvu/releases/latest";
     private const int MaxBytes = 64 * 1024;  // both answers are far smaller; never read more
