@@ -36,6 +36,13 @@ public static class UpdateChecker
     private const int MinNoticeDays = 1, MaxNoticeDays = 90;
     private const string DayFormat = "yyyy-MM-dd";
 
+    // Pages opened in the user's browser are always on dayvu.app, never on GitHub (Martin,
+    // 2026-12-03): GitHub is where the installer file is fetched from, not a place to send people.
+    /// <summary>The website's download section: where the user gets the installer by hand when the update in the app fails.</summary>
+    public const string DownloadPageUrl = "https://dayvu.app/?utm_source=app&utm_campaign=update#get";
+    /// <summary>The website's help page ("Report a problem").</summary>
+    public const string HelpUrl = "https://dayvu.app/help/";
+
     /// <summary>This build's version (from the project's Version property).</summary>
     public static Version Current { get; } =
         Assembly.GetExecutingAssembly().GetName().Version is { } v ? new Version(v.Major, v.Minor, v.Build) : new Version(0, 0, 0);
@@ -58,7 +65,7 @@ public static class UpdateChecker
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Dayvu/" + Current);  // GitHub requires one
         var answers = await Task.WhenAll(
             ReadAsync(http, VersionFile, "version", "url"),
-            ReadAsync(http, LatestApi, "tag_name", "html_url"));
+            ReadAsync(http, LatestApi, "tag_name", null));  // GitHub's answer gives the version only, never a page to open
         var latest = answers.Where(r => r is not null).MaxBy(r => r!.Version);
         if (latest is null)
             return new Result(false, null);
@@ -68,7 +75,7 @@ public static class UpdateChecker
         return new Result(true, latest.Version > Current ? latest : null);
     }
 
-    private static async Task<Release?> ReadAsync(HttpClient http, string address, string versionField, string pageField)
+    private static async Task<Release?> ReadAsync(HttpClient http, string address, string versionField, string? pageField)
     {
         try
         {
@@ -82,21 +89,21 @@ public static class UpdateChecker
     }
 
     /// <summary>The release an answer names, or null when it is not a readable answer.</summary>
-    internal static Release? Parse(JsonElement root, string versionField, string pageField)
+    internal static Release? Parse(JsonElement root, string versionField, string? pageField)
     {
         if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty(versionField, out var v) || v.ValueKind != JsonValueKind.String
             || !Version.TryParse(v.GetString()!.TrimStart('v', 'V'), out var parsed) || parsed.Build < 0)
             return null;
         var version = new Version(parsed.Major, parsed.Minor, parsed.Build);
-        string? page = root.TryGetProperty(pageField, out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+        string? page = pageField is not null && root.TryGetProperty(pageField, out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
         bool urgent = root.TryGetProperty("urgentBelow", out var b) && b.ValueKind == JsonValueKind.String
             && Version.TryParse(b.GetString()!.TrimStart('v', 'V'), out var below) && below.Build >= 0
             && Current < new Version(below.Major, below.Minor, below.Build);
         int noticeDays = root.TryGetProperty("noticeDays", out var d) && d.ValueKind == JsonValueKind.Number && d.TryGetInt32(out int days)
             ? Math.Clamp(days, MinNoticeDays, MaxNoticeDays) : DaysBetweenNotices;
-        // the link is opened in the user's browser: only ever our own release pages or site
-        return new Release(version, IsOurPage(page) ? page! : RepoUrl + "/releases/latest", urgent, noticeDays);
+        // the link is opened in the user's browser: only ever a page of our own site
+        return new Release(version, IsOurPage(page) ? page! : DownloadPageUrl, urgent, noticeDays);
     }
 
     /// <summary>
@@ -130,6 +137,5 @@ public static class UpdateChecker
 
     private static bool IsOurPage(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
-        && (uri.Host == "dayvu.app"
-            || (uri.Host == "github.com" && uri.AbsolutePath.StartsWith("/mkazemie/dayvu/", StringComparison.OrdinalIgnoreCase)));
+        && uri.Host == "dayvu.app";
 }

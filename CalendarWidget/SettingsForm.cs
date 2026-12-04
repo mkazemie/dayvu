@@ -621,7 +621,7 @@ public class SettingsForm : Form
         lnkAbout.Links.Clear();
         if (update is not null && status is null)
             lnkAbout.Links.Add(head.Length - now.Length, now.Length, null);  // no address: starts the update
-        lnkAbout.Links.Add(lnkAbout.Text.Length - report.Length, report.Length, UpdateChecker.RepoUrl + "/issues/new/choose");
+        lnkAbout.Links.Add(lnkAbout.Text.Length - report.Length, report.Length, UpdateChecker.HelpUrl);
         if (IsHandleCreated)
             LayoutForDpi(DeviceDpi);  // the update line may need more room
     }
