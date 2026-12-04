@@ -86,6 +86,10 @@ public class AppSettings
     // newest version already announced in the tray, so each release is announced only once
     public string? NotifiedVersion { get; set; }
 
+    // local date (yyyy-MM-dd) of the last "update available" notification: the next one waits
+    // two weeks (UpdateChecker.NoticeDue). Unset = set to today at start
+    public string? LastUpdateNoticeDay { get; set; }
+
     // occasional news from dayvu.app (see News.cs): on unless the user or a company policy turned it off
     public bool NewsEnabled { get; set; } = true;
 

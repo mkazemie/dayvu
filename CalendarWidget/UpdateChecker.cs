@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Mahdi Kazemiesfahani
 // SPDX-License-Identifier: PolyForm-Shield-1.0.0
 
+using System.Globalization;
 using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
@@ -16,6 +17,12 @@ namespace CalendarWidget;
 /// Two places because each fails in its own way: GitHub's API allows only 60 anonymous
 /// requests an hour PER ADDRESS (a whole office can share one) and some networks block it,
 /// while the file is only as current as the last release's checklist.
+///
+/// A new version shows in Settings, the tray menu and the tray tooltip at once. The tray
+/// NOTIFICATION is rarer (<see cref="NoticeDue"/>): at most one every
+/// <see cref="DaysBetweenNotices"/> days, so frequent releases don't nag. The file can change
+/// that number ("noticeDays") and can name a version below which copies are told right away
+/// ("urgentBelow", for a fix that should not wait). Versions up to 1.8.1 announce every release.
 /// </summary>
 public static class UpdateChecker
 {
@@ -23,12 +30,19 @@ public static class UpdateChecker
     private const string VersionFile = "https://dayvu.app/app/version.json";
     private const string LatestApi = "https://api.github.com/repos/mkazemie/dayvu/releases/latest";
     private const int MaxBytes = 64 * 1024;  // both answers are far smaller; never read more
+    public const int DaysBetweenNotices = 14;
+    private const int MinNoticeDays = 1, MaxNoticeDays = 90;
+    private const string DayFormat = "yyyy-MM-dd";
 
     /// <summary>This build's version (from the project's Version property).</summary>
     public static Version Current { get; } =
         Assembly.GetExecutingAssembly().GetName().Version is { } v ? new Version(v.Major, v.Minor, v.Build) : new Version(0, 0, 0);
 
-    public sealed record Release(Version Version, string PageUrl);
+    /// <summary>
+    /// Urgent: this build is older than the file's "urgentBelow". NoticeDays: days between
+    /// two tray notifications about new versions.
+    /// </summary>
+    public sealed record Release(Version Version, string PageUrl, bool Urgent = false, int NoticeDays = DaysBetweenNotices);
 
     /// <summary>
     /// Answered: one of the two places told us the latest version (false = offline, blocked
@@ -46,6 +60,9 @@ public static class UpdateChecker
         var latest = answers.Where(r => r is not null).MaxBy(r => r!.Version);
         if (latest is null)
             return new Result(false, null);
+        // how often to notify is our file's word, also when GitHub names the newer version
+        if (answers[0] is { } file)
+            latest = latest with { Urgent = file.Urgent, NoticeDays = file.NoticeDays };
         return new Result(true, latest.Version > Current ? latest : null);
     }
 
@@ -71,9 +88,43 @@ public static class UpdateChecker
             return null;
         var version = new Version(parsed.Major, parsed.Minor, parsed.Build);
         string? page = root.TryGetProperty(pageField, out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+        bool urgent = root.TryGetProperty("urgentBelow", out var b) && b.ValueKind == JsonValueKind.String
+            && Version.TryParse(b.GetString()!.TrimStart('v', 'V'), out var below) && below.Build >= 0
+            && Current < new Version(below.Major, below.Minor, below.Build);
+        int noticeDays = root.TryGetProperty("noticeDays", out var d) && d.ValueKind == JsonValueKind.Number && d.TryGetInt32(out int days)
+            ? Math.Clamp(days, MinNoticeDays, MaxNoticeDays) : DaysBetweenNotices;
         // the link is opened in the user's browser: only ever our own release pages or site
-        return new Release(version, IsOurPage(page) ? page! : RepoUrl + "/releases/latest");
+        return new Release(version, IsOurPage(page) ? page! : RepoUrl + "/releases/latest", urgent, noticeDays);
     }
+
+    /// <summary>
+    /// Whether to show the tray notification for this release now. Each version is announced
+    /// once at most; between two announcements lie <see cref="Release.NoticeDays"/> days,
+    /// counted from <paramref name="lastNoticeDay"/> (see <see cref="StartCounting"/>). An
+    /// urgent release does not wait.
+    /// </summary>
+    public static bool NoticeDue(Release release, string? notifiedVersion, string? lastNoticeDay, DateTime today)
+    {
+        if (notifiedVersion == release.Version.ToString())
+            return false;
+        if (release.Urgent)
+            return true;
+        return ParseDay(lastNoticeDay) is not { } last || Math.Abs((today - last).TotalDays) >= release.NoticeDays;
+    }
+
+    /// <summary>
+    /// The day the quiet time is counted from when no notification was shown yet by this or a
+    /// later version: today. So neither a new install nor a copy just updated from a version
+    /// that announced every release is told about the next one the day after.
+    /// Returns null when a readable day is already stored.
+    /// </summary>
+    public static string? StartCounting(string? lastNoticeDay, DateTime today) =>
+        ParseDay(lastNoticeDay) is null ? Day(today) : null;
+
+    public static string Day(DateTime day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
+
+    private static DateTime? ParseDay(string? day) =>
+        DateTime.TryParseExact(day, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     private static bool IsOurPage(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps

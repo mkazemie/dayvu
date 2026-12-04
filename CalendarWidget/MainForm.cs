@@ -132,6 +132,11 @@ public class MainForm : Form
         // anonymous usage statistics: at most one ping per day (Telemetry.cs lists what is sent)
         Telemetry.Init(settings);
         News.Init(settings);
+        if (UpdateChecker.StartCounting(settings.LastUpdateNoticeDay, DateTime.Today) is { } countFrom)
+        {
+            settings.LastUpdateNoticeDay = countFrom;
+            settings.Save();
+        }
 
         // free trial and licence (Licensing.cs): nothing happens here until licensing is switched on
         Licensing.Init(settings);
@@ -167,9 +172,9 @@ public class MainForm : Form
     // A minute after start, then once a day. The timer ticks hourly and a check that got no
     // answer (no network yet at login, VPN, proxy) simply runs again on the next tick, where
     // it used to wait a whole day. The day is counted on the clock, so sleep counts too.
-    // A newer version is announced once in the tray and stays offered in Settings, in the
-    // tray menu and in the tray icon's tooltip, for whoever missed the notification. Each of
-    // them starts the update itself (StartUpdate).
+    // A newer version is offered at once in Settings, in the tray menu and in the tray icon's
+    // tooltip. The tray notification comes at most every two weeks (UpdateChecker.NoticeDue),
+    // so several releases in a row don't nag. Each of them starts the update itself (StartUpdate).
     private async Task CheckForUpdateAsync()
     {
         updateTimer.Interval = (int)TimeSpan.FromHours(1).TotalMilliseconds;
@@ -185,14 +190,21 @@ public class MainForm : Form
                 lastUpdateAnswerUtc = DateTime.UtcNow;
             if (result.Answered && result.Newer is null && !updating)
                 UpdateInstaller.CleanUp();  // the installer an update left behind
-            if (result.Newer is { } release && release != availableUpdate)
+            if (result.Newer is { } release)
             {
-                availableUpdate = release;
-                tray.Text = $"Dayvu (update available: {release.Version})";
-                AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
-                if (settings.NotifiedVersion != release.Version.ToString())
+                if (release != availableUpdate)
+                {
+                    availableUpdate = release;
+                    if (updateStatus is null)
+                        tray.Text = $"Dayvu (update available: {release.Version})";
+                    AvailableUpdateChanged?.Invoke(this, EventArgs.Empty);
+                }
+                // asked on every check, not only when the version changes: a notification held
+                // back today is due once the quiet days are over
+                if (UpdateChecker.NoticeDue(release, settings.NotifiedVersion, settings.LastUpdateNoticeDay, DateTime.Today))
                 {
                     settings.NotifiedVersion = release.Version.ToString();
+                    settings.LastUpdateNoticeDay = UpdateChecker.Day(DateTime.Today);
                     settings.Save();
                     ShowBalloon("Update available", $"Dayvu {release.Version} is out. Click here to update.", StartUpdate);
                     return;  // one notification at a time: news waits for the next check
