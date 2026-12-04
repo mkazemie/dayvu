@@ -18,6 +18,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://dayvu.app/help/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://dayvu.app/terms/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>yearly</changefreq>
