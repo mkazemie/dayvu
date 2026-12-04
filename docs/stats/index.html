@@ -140,13 +140,18 @@
         <button type="button" data-days="30">Last 30 days</button>
         <button type="button" data-days="90">Last 90 days</button>
       </div>
+      <span class="muted" id="dayNote"></span>
     </div>
+    <div class="banner" id="stale" hidden></div>
     <div class="banner" id="gcError" hidden></div>
     <div class="tiles" id="tiles"></div>
     <div class="cards" id="cards"></div>
     <footer>
-      <p>GitHub numbers are snapshotted daily at 04:23 UTC; GitHub reports referrers and popular pages only as 14-day totals.
-         Website numbers come from GoatCounter (tracking since Nov 22, 2026); visitors with ad blockers aren't counted.</p>
+      <p>The numbers are rebuilt every 4 hours and when a release is published. Days are UTC days, and the newest day is still filling up.
+         GitHub reports its repo views a day or two late, and referrers and popular pages only as 14-day totals.</p>
+      <p>Downloads count every time an installer file is fetched: new installs, one-click updates (since 1.8.1) and repeats.
+         Website numbers come from GoatCounter (tracking since Nov 22, 2026); visitors with ad blockers aren't counted,
+         and neither is someone who opens a direct download link.</p>
       <p>Refresh now: GitHub → Actions → "Download and traffic stats" → Run workflow (the page updates within ~5 minutes).
          Live website numbers: <a href="https://mkazemie.goatcounter.com">mkazemie.goatcounter.com</a>.</p>
     </footer>
@@ -365,12 +370,13 @@
   }
 
   /* ---------- ranked bars: one series, value at the tip, tail folded into "Other" ---------- */
-  function barList(host, rows, unit, limit = 8) {
-    rows = rows.filter(r => r.value > 0).sort((a, b) => b.value - a.value);
+  // ordered: the caller's order and its zero rows stay (versions, newest first), and the tail folds into "Older"
+  function barList(host, rows, unit, limit = 8, ordered = false) {
+    if (!ordered) rows = rows.filter(r => r.value > 0).sort((a, b) => b.value - a.value);
     if (rows.length > limit)
-      rows = [...rows.slice(0, limit - 1), { label: `Other (${rows.length - limit + 1})`, value: sum(rows.slice(limit - 1).map(r => r.value)) }];
+      rows = [...rows.slice(0, limit - 1), { label: `${ordered ? 'Older' : 'Other'} (${rows.length - limit + 1})`, value: sum(rows.slice(limit - 1).map(r => r.value)) }];
     if (!rows.length) return 'Nothing recorded yet.';
-    const max = Math.max(...rows.map(r => r.value)), total = sum(rows.map(r => r.value));
+    const max = Math.max(...rows.map(r => r.value)) || 1, total = sum(rows.map(r => r.value)) || 1;
     host.append(h('div', { class: 'blist' }, ...rows.map(r => {
       const share = Math.round(r.value / total * 100) + '% of total';
       const row = h('div', { class: 'brow', tabindex: 0, 'aria-label': `${r.label}: ${r.value} ${unit}, ${share}` },
@@ -418,8 +424,12 @@
     $('tiles').replaceChildren();
     $('cards').replaceChildren();
     document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.days) === range));
-    const from = addDays(today(), -(range - 1));
+    // the newest day is the day the data was built (UTC), not the browser's: a day the data
+    // doesn't cover yet must not show as an empty one
+    const end = (data.generatedAt || today()).slice(0, 10);
+    const from = addDays(end, -(range - 1));
     const inRange = d => d >= from;
+    const dayTitle = d => fmtDay(d) + (d === end ? ' (so far)' : '');
     const gh = data.github, gc = data.goatcounter || {};
     const gcRange = gc.ranges && gc.ranges[range];
     const gcMissing = gc.error ? 'GoatCounter data unavailable (see the note above).' : null;
@@ -429,14 +439,23 @@
     for (const r of gh.downloads) totals.set(r.date, (totals.get(r.date) || 0) + r.downloads);
     const dates = [...totals.keys()].sort();
     const daily = dates.slice(1).map((d, i) => ({ date: d, since: dates[i], value: Math.max(0, totals.get(d) - totals.get(dates[i])) }));
-    const latest = gh.downloads.filter(r => r.date === dates[dates.length - 1]);
     const dailyInRange = daily.filter(d => inRange(d.date));
+    // versions newest first: the release just made matters most and has the fewest downloads
+    const verNum = t => String(t).replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+    const latest = gh.downloads.filter(r => r.date === dates[dates.length - 1]).sort((a, b) => {
+      const x = verNum(a.tag), y = verNum(b.tag);
+      return (y[0] - x[0]) || ((y[1] || 0) - (x[1] || 0)) || ((y[2] || 0) - (x[2] || 0));
+    });
+    // new downloads of each version in the range: its total now minus its total at the last snapshot before the range
+    const baseDate = dates.filter(d => d < from).pop() || dates[0];
+    const baseOf = new Map(gh.downloads.filter(r => r.date === baseDate).map(r => [r.asset, r.downloads]));
+    const newOf = r => Math.max(0, r.downloads - (baseOf.get(r.asset) || 0));
 
     // website visits per day, from the first day GoatCounter could have counted
     const gcStart = from > GOATCOUNTER_SINCE ? from : GOATCOUNTER_SINCE;
     const visitsByDay = new Map((gc.daily || []).map(d => [d.date, d.visits]));
     const visitDays = [];
-    for (let d = gcStart; d <= today(); d = addDays(d, 1)) visitDays.push({ date: d, value: visitsByDay.get(d) || 0 });
+    for (let d = gcStart; d <= end; d = addDays(d, 1)) visitDays.push({ date: d, value: visitsByDay.get(d) || 0 });
     const downloadClicks = gcRange ? sum(gcRange.events.filter(e => e.name.startsWith('download-')).map(e => e.count)) : null;
     const views = gh.views.filter(r => inRange(r.date)).sort((a, b) => a.date.localeCompare(b.date));
 
@@ -458,16 +477,16 @@
     card('downloads-daily', 'Downloads per day', 'New downloads of any version, from the daily GitHub snapshots',
       body => dailyInRange.length
         ? columnChart(body, dailyInRange.map(d => ({ label: fmtDay(d.date), value: d.value,
-            title: d.since === addDays(d.date, -1) ? fmtDay(d.date) : `${fmtDay(d.since)} – ${fmtDay(d.date)}` })), 'downloads')
+            title: d.since === addDays(d.date, -1) ? dayTitle(d.date) : `${fmtDay(d.since)} – ${dayTitle(d.date)}` })), 'downloads')
         : 'Daily download counts appear once there are two daily snapshots in this range.',
       { head: ['Day', 'Downloads'], rows: dailyInRange.map(d => [fmtDay(d.date), d.value]).reverse() });
 
-    card('downloads-version', 'Downloads by version', 'All time, as of the latest snapshot',
-      body => latest.length ? barList(body, latest.map(r => ({ label: r.tag, value: r.downloads })), 'downloads') : 'No download data yet.',
-      { head: ['Version', 'File', 'Downloads'], rows: latest.map(r => [r.tag, r.asset, r.downloads]) });
+    card('downloads-version', 'Downloads by version', `All time, newest version first; the table also has the last ${range} days`,
+      body => latest.length ? barList(body, latest.map(r => ({ label: r.tag, value: r.downloads })), 'downloads', 14, true) : 'No download data yet.',
+      { head: ['Version', 'File', 'All time', `Last ${range} days`], rows: latest.map(r => [r.tag, r.asset, r.downloads, newOf(r)]) });
 
     card('visits-daily', 'Website visits per day', `GoatCounter, last ${range} days`,
-      body => gcMissing || columnChart(body, visitDays.map(d => ({ label: fmtDay(d.date), value: d.value })), 'visits'),
+      body => gcMissing || columnChart(body, visitDays.map(d => ({ label: fmtDay(d.date), value: d.value, title: dayTitle(d.date) })), 'visits'),
       { head: ['Day', 'Visits'], rows: visitDays.map(d => [fmtDay(d.date), d.value]).reverse() });
 
     const gcList = (id, title, sub, key, column, unit, labelFor, emptyText) => {
@@ -497,10 +516,17 @@
       body => gh.referrers.length ? barList(body, gh.referrers.map(r => ({ label: r.referrer, value: r.views_14d })), 'views') : 'No referrer data yet.',
       { head: ['Referrer', 'Views', 'Unique visitors'], rows: gh.referrers.map(r => [r.referrer, r.views_14d, r.unique_visitors_14d]) });
 
-    const page = p => p.replace(/^\/mkazemie\/google-calendar-desktop-widget/, '') || 'Repository home';
+    // the repository had another name until Nov 28, 2026: both names are the same page
+    const page = p => p.replace(/^\/mkazemie\/(google-calendar-desktop-widget|dayvu)/, '') || 'Repository home';
+    const pages = new Map();
+    for (const r of gh.paths) {
+      const p = pages.get(page(r.path)) || { views: 0, visitors: 0 };
+      pages.set(page(r.path), { views: p.views + r.views_14d, visitors: p.visitors + r.unique_visitors_14d });
+    }
+    const pageRows = [...pages].sort((a, b) => b[1].views - a[1].views);
     card('gh-paths', 'Most viewed repo pages', asOf,
-      body => gh.paths.length ? barList(body, gh.paths.map(r => ({ label: page(r.path), value: r.views_14d })), 'views') : 'No page data yet.',
-      { head: ['Page', 'Views', 'Unique visitors'], rows: gh.paths.map(r => [page(r.path), r.views_14d, r.unique_visitors_14d]) });
+      body => pageRows.length ? barList(body, pageRows.map(([p, n]) => ({ label: p, value: n.views })), 'views') : 'No page data yet.',
+      { head: ['Page', 'Views', 'Unique visitors'], rows: pageRows.map(([p, n]) => [p, n.views, n.visitors]) });
 
     /* ---- the app's own anonymous usage statistics (Dayvu 1.6+) ---- */
     const app = data.app && !data.app.error ? data.app : null;
@@ -599,9 +625,32 @@
   /* ---------- unlock flow ---------- */
   let file = null;
   const fmtStamp = iso => new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  const REFRESH_HOURS = 4;  // how often the data is rebuilt (the timer that starts the workflow)
+  function fmtAge(ms) {
+    const min = Math.max(0, Math.round(ms / 6e4));
+    if (min < 90) return min + ' min ago';
+    const hours = Math.round(min / 60);
+    return hours < 48 ? hours + ' hours ago' : Math.round(hours / 24) + ' days ago';
+  }
+  function showAge() {
+    if (!file) return;
+    const age = Date.now() - Date.parse(file.updated);
+    $('updated').textContent = `Data from ${fmtStamp(file.updated)} (${fmtAge(age)})`;
+    // two refreshes missed: say so instead of showing old numbers as if they were current
+    const late = age > (2 * REFRESH_HOURS + 1) * 36e5;
+    $('stale').hidden = !late;
+    if (late) $('stale').replaceChildren(h('b', { text: `These numbers are ${fmtAge(age).replace(' ago', '')} old. ` }),
+      document.createTextNode(`They should be rebuilt every ${REFRESH_HOURS} hours, so the refresh is not running. Anything newer (a release, today's visits) is missing. Start it by hand: `),
+      h('a', { href: 'https://github.com/mkazemie/dayvu/actions/workflows/download-stats.yml', text: 'Run workflow' }),
+      document.createTextNode(', then reload this page a minute later.'));
+    const midnight = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+    $('dayNote').textContent = 'Days are UTC days: a new one starts at '
+      + midnight.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' your time.';
+  }
+  setInterval(showAge, 6e4);
   function open(d) {
     data = d;
-    $('updated').textContent = 'Data from ' + fmtStamp(file.updated);
+    showAge();
     $('lock').hidden = true;
     $('dash').hidden = false;
     render();

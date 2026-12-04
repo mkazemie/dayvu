@@ -7,7 +7,7 @@
 // GoatCounter, and writes dashboard.enc.json encrypted with STATS_PASSWORD
 // (PBKDF2-SHA256 key, AES-256-GCM). The page decrypts it in the browser with the
 // same password, so the published file is unreadable without it.
-// Runs twice a day in .github/workflows/download-stats.yml.
+// Runs every few hours in .github/workflows/download-stats.yml.
 //
 // Env: STATS_PASSWORD (required), GOATCOUNTER_SITE + GOATCOUNTER_TOKEN (website numbers).
 
