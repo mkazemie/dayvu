@@ -19,13 +19,14 @@
 
 name: Download and traffic stats
 
-# What starts it: a timer of our own, every 4 hours, through workflow_dispatch. GitHub's
-# schedule below is only the fallback: for this repository it started the daily run 9 to
-# 18 hours late and on some days not at all, which left the stats page a day behind.
-# A published release starts it too, so a new version is on the page at once.
+# Every 4 hours, and when a release is published (so a new version is on the page at once).
+# GitHub starts scheduled runs late: for this repository the one daily run came 9 to 18
+# hours late and on some days not at all, which left the stats page a day behind. Six
+# runs a day leave room for that; the page itself warns when its data is over 9 hours old.
+# A timer elsewhere can start it as well (workflow_dispatch).
 on:
   schedule:
-    - cron: "23 4,16 * * *"  # 04:23 and 16:23 UTC, fallback only (see above)
+    - cron: "23 */4 * * *"  # off the hour, since top-of-hour runs get delayed most
   release:
     types: [published]
   workflow_dispatch:
