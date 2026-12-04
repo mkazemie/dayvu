@@ -1,6 +1,6 @@
 {
-  "_about": "The latest released version of Dayvu. Read by the app's update check (CalendarWidget/UpdateChecker.cs, 1.7.1+). Change version and url with every release, after the installer is on GitHub. From 1.8.2 the app shows its tray notification about a new version at most once every noticeDays days (1 to 90; 14 when missing); Settings shows the new version at once. For a fix that must not wait, add \"urgentBelow\": \"X.Y.Z\": copies older than that version are told right away. Copies up to 1.8.1 ignore both and announce every release.",
+  "_about": "The latest released version of Dayvu. Read by the app's update check (CalendarWidget/UpdateChecker.cs, 1.7.1+). Change version with every release, after the installer is uploaded. url is the page a copy opens in the browser when it cannot update by itself: always the download section of dayvu.app, never a GitHub page. From 1.8.2 the app shows its tray notification about a new version at most once every noticeDays days (1 to 90; 14 when missing); Settings shows the new version at once. For a fix that must not wait, add \"urgentBelow\": \"X.Y.Z\": copies older than that version are told right away. Copies up to 1.8.1 ignore both and announce every release.",
   "version": "1.8.1",
   "noticeDays": 14,
-  "url": "https://github.com/mkazemie/dayvu/releases/tag/v1.8.1"
+  "url": "https://dayvu.app/?utm_source=app&utm_campaign=update#get"
 }
