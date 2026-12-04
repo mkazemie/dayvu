@@ -609,6 +609,27 @@
     card('app-uninstall-used', 'How long before uninstalling', 'Days between first use and the uninstall, last 90 days (Dayvu 1.7+)',
       body => appMissing || (usedRows.length ? barList(body, usedRows, 'uninstalls') : 'No answers yet.'),
       usedRows.length && { head: ['Installed for', 'Uninstalls'], rows: usedRows.map(r => [r.label, r.value]) });
+
+    /* ---- the support mailbox: the server counts, no address, subject or text is in the data ---- */
+    const mail = app && app.mail && !app.mail.error ? app.mail : null;
+    const mailMissing = appMissing || (!app.mail ? 'No mailbox numbers in this data yet.'
+      : app.mail.error ? 'Support mailbox unavailable: ' + app.mail.error : null);
+    if (mail) tile('Emails waiting for a reply', fmtNum(mail.waiting),
+      mail.waiting ? `Oldest: ${mail.oldest_waiting_days} ${mail.oldest_waiting_days === 1 ? 'day' : 'days'} · not answered from the mailbox`
+        : 'support@dayvu.app, from people, last 90 days');
+    const mailByDay = new Map((mail ? mail.daily : []).map(d => [d.day, d]));
+    const mailDays = [];
+    for (let d = from; d <= end; d = addDays(d, 1))
+      mailDays.push({ date: d, people: +(mailByDay.get(d) || {}).people || 0, problems: +(mailByDay.get(d) || {}).problems || 0 });
+    const mailTotal = sum(mailDays.map(d => d.people)), mailProblems = sum(mailDays.map(d => d.problems));
+    card('support-mail', 'Support email per day',
+      `Emails from people to support@dayvu.app, last ${range} days` + (mailTotal ? `: ${mailTotal}, of them ${mailProblems} problem reports` : '')
+        + '. Automatic mail (key emails, payment and hosting notices) is left out.',
+      body => mailMissing || (mailTotal
+        ? columnChart(body, mailDays.map(d => ({ label: fmtDay(d.date), value: d.people, title: dayTitle(d.date) })), 'emails')
+        : 'No email from people in this range.'),
+      mailTotal && { head: ['Day', 'Emails', 'Problem reports'],
+        rows: mailDays.filter(d => d.people).map(d => [fmtDay(d.date), d.people, d.problems]).reverse() });
   }
 
   document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => {
