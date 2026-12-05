@@ -9,7 +9,7 @@
 **Your Google Calendar, living on your desktop.**
 Transparent. Click-through. Always up to date. Never in the way.
 
-🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://github.com/mkazemie/dayvu/releases/download/v1.8.1/DayvuSetup-1.8.1.exe)**
+🌐 **[Website](https://dayvu.app/)** · 📥 **[Download](https://dayvu.app/?utm_source=github&utm_campaign=readme#get)**
 
 <img src="assets/hero.jpg" width="100%" alt="Dayvu on a Windows 11 desktop: Google Calendar's week view fills the whole screen as the wallpaper, with the desktop icons on top of it and a soft dark shadow behind them"/>
 
@@ -84,7 +84,7 @@ Transparency, live-wallpaper mode, edge shadows, the title bar, Win+D, the posit
 
 ## 📥 Get it
 
-1. **[Download the latest installer](https://github.com/mkazemie/dayvu/releases/download/v1.8.1/DayvuSetup-1.8.1.exe)** (about 50 MB, everything included) and run it.
+1. **[Download the latest installer](https://dayvu.app/?utm_source=github&utm_campaign=readme#get)** (about 50 MB, everything included) and run it.
 2. **Sign in** to your Google account on first launch.
 3. Hit the **mouse button** in the title bar — your calendar fades into the desktop. Done.
 
